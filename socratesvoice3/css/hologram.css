@@ -83,3 +83,23 @@ html[data-display-mode="hologram"] .app-shell { display: none; }
 .calibration-grid output { margin-inline-start: 5px; }
 .calibration-heading { display: flex; justify-content: space-between; align-items: center; }
 .calibration-heading h2 { font-size: 1.1rem; }
+.hologram-shortcuts { width: min(350px, calc(100% - 28px)); }
+.hologram-shortcuts .ui-icon { width: 16px; height: 16px; }
+.hologram-shortcuts dl {
+  display: grid; grid-template-columns: max-content 1fr; align-items: baseline; gap: 7px 12px; margin: 12px 0;
+  font-size: .86rem;
+}
+.hologram-shortcuts dd { margin: 0; }
+.hologram-shortcuts kbd {
+  display: inline-block; padding: 1px 6px; border: 1px solid #8d6949; border-radius: 5px;
+  background: #3b2a1e; color: #ffdfb6; font: inherit; font-weight: 650;
+}
+.hologram-shortcuts p { color: #e8cdb4; font-size: .79rem; line-height: 1.45; }
+.hologram-controls button:focus-visible, .hologram-shortcuts :focus-visible { outline-color: #f5c486; }
+@media (max-width: 420px) {
+  .hologram-controls { gap: 4px; padding: 6px; }
+  .hologram-controls button { padding-inline: 6px; white-space: nowrap; }
+}
+@media (max-width: 350px) {
+  .hologram-controls .ui-icon { display: none; }
+}

@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#FBF8F3" />
     <meta name="description" content="以語音與蘇格拉底式 AI 對話的純前端工具" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self' https://api.openai.com https://api.x.ai https://generativelanguage.googleapis.com https://air.cgu.edu.tw https://www.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'" />
-    <link rel="stylesheet" href="./css/hologram.css?v=cgu-orange" />
+    <link rel="stylesheet" href="./css/hologram.css?v=shortcuts" />
     <title>長庚大學｜AI 互動導師</title>
     <link rel="stylesheet" href="./css/app.css?v=cgu-orange-rigby" />
     <link rel="stylesheet" href="./css/variant-d.css?v=cgu-orange" />
@@ -249,7 +249,24 @@
         <button id="hologram-calibrate" type="button" aria-controls="hologram-calibration" aria-expanded="false" title="光學校正（C）"><svg class="ui-icon" aria-hidden="true"><use href="#i-settings"/></svg>校正</button>
         <button id="hologram-toggle-captions" type="button" aria-pressed="false" title="顯示或隱藏投影字幕（T）">字幕</button>
         <button id="hologram-mic" type="button" title="切換麥克風（空白鍵）"><svg class="ui-icon" aria-hidden="true"><use href="#i-mic"/></svg><span>麥克風</span></button>
+        <button id="hologram-shortcuts-toggle" type="button" aria-controls="hologram-shortcuts" aria-expanded="false" aria-keyshortcuts="Shift+/" title="顯示投影快捷鍵（?）">快捷鍵</button>
       </div>
+      <section id="hologram-shortcuts" class="hologram-calibration hologram-shortcuts" aria-labelledby="shortcuts-title" hidden>
+        <div class="calibration-heading">
+          <h2 id="shortcuts-title" tabindex="-1">投影快捷鍵</h2>
+          <button id="hologram-shortcuts-close" type="button" aria-label="關閉快捷鍵提示"><svg class="ui-icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+        </div>
+        <dl>
+          <dt><kbd>H</kbd></dt><dd>進入／退出投影</dd>
+          <dt><kbd>空白鍵</kbd></dt><dd>開始／停止收音，或停止朗讀</dd>
+          <dt><kbd>T</kbd></dt><dd>顯示／隱藏字幕</dd>
+          <dt><kbd>C</kbd></dt><dd>開啟／關閉光學校正</dd>
+          <dt><kbd>M</kbd></dt><dd>切換一般對話／蘇格拉底引導</dd>
+          <dt><kbd>?</kbd></dt><dd>開啟／關閉這份提示</dd>
+          <dt><kbd>Esc</kbd></dt><dd>先關閉面板，再按一次退出投影</dd>
+        </dl>
+        <p>控制列隱藏時，將滑鼠移到畫面角落，或輕觸畫面。</p>
+      </section>
       <section id="hologram-calibration" class="hologram-calibration" aria-labelledby="calibration-title" hidden>
         <div class="calibration-heading"><h2 id="calibration-title">光學校正</h2><button type="button" id="hologram-calibration-close" title="關閉校正（Esc）" aria-label="關閉校正"><svg class="ui-icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
         <div class="calibration-grid">
@@ -271,6 +288,6 @@
         <button id="hologram-reset" type="button">重設為預設值</button>
       </section>
     </section>
-    <script type="module" src="./js/app.js?v=cgu-orange-rigby"></script>
+    <script type="module" src="./js/app.js?v=hologram-shortcuts"></script>
   </body>
 </html>

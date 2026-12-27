@@ -11,6 +11,8 @@ export function createHologram({ avatar, toggleMicrophone, toggleDialogue }) {
   const stage = find('hologram-stage')
   const panel = find('hologram-calibration')
   const controls = find('hologram-controls')
+  const shortcuts = find('hologram-shortcuts')
+  const shortcutsToggle = find('hologram-shortcuts-toggle')
   const captionsButton = find('hologram-toggle-captions')
   const portrait = find('avatar-stage')
   const anchor = document.createComment('campus avatar')
@@ -65,14 +67,23 @@ export function createHologram({ avatar, toggleMicrophone, toggleDialogue }) {
     screen.classList.remove('hide-cursor')
     clearTimeout(hideTimer)
     hideTimer = setTimeout(() => {
-      if (!panel.hidden) return
-      if (controls.contains(document.activeElement)) document.activeElement.blur()
+      if (!panel.hidden || !shortcuts.hidden || controls.matches(':focus-within')) return
       controls.hidden = true
       screen.classList.add('hide-cursor')
     }, 2000)
   }
 
+  function showShortcuts(show, restoreFocus = true) {
+    if (show && !panel.hidden) showCalibration(false)
+    shortcuts.hidden = !show
+    shortcutsToggle.setAttribute('aria-expanded', String(show))
+    showControls()
+    if (show) find('shortcuts-title').focus()
+    else if (restoreFocus) shortcutsToggle.focus()
+  }
+
   function showCalibration(show) {
+    if (show && !shortcuts.hidden) showShortcuts(false, false)
     panel.hidden = !show
     screen.classList.toggle('calibrating', show)
     find('hologram-calibrate').setAttribute('aria-expanded', String(show))
@@ -119,6 +130,8 @@ export function createHologram({ avatar, toggleMicrophone, toggleDialogue }) {
       void keepAwake()
     } else {
       panel.hidden = true
+      shortcuts.hidden = true
+      shortcutsToggle.setAttribute('aria-expanded', 'false')
       screen.classList.remove('calibrating', 'hide-cursor')
       find('hologram-calibrate').setAttribute('aria-expanded', 'false')
       clearTimeout(hideTimer)
@@ -163,6 +176,9 @@ export function createHologram({ avatar, toggleMicrophone, toggleDialogue }) {
   find('hologram-exit').addEventListener('click', () => setActive(false))
   find('hologram-mic').addEventListener('click', toggleMicrophone)
   find('hologram-calibrate').addEventListener('click', () => showCalibration(panel.hidden))
+  shortcutsToggle.addEventListener('click', () => showShortcuts(shortcuts.hidden))
+  find('hologram-shortcuts-close').addEventListener('click', () => showShortcuts(false))
+  controls.addEventListener('focusout', () => { if (active) showControls() })
   find('hologram-calibration-close').addEventListener('click', () => showCalibration(false))
   find('hologram-reset').addEventListener('click', () => {
     preferences = { ...DEFAULTS }
@@ -191,7 +207,15 @@ export function createHologram({ avatar, toggleMicrophone, toggleDialogue }) {
     else if (key === 'm') toggleDialogue()
     else if (active && key === 'c') showCalibration(panel.hidden)
     else if (active && key === 't') toggleCaptions()
-    else if (active && key === 'escape') { if (!panel.hidden) showCalibration(false); else setActive(false) }
+    else if (active && key === '?') showShortcuts(shortcuts.hidden)
+    else if (active && key === 'escape') {
+      if (!shortcuts.hidden) showShortcuts(false)
+      else if (!panel.hidden) showCalibration(false)
+      else setActive(false)
+    } else if (active && key === 'tab' && controls.hidden) {
+      showControls()
+      ;(event.shiftKey ? shortcutsToggle : find('hologram-exit')).focus()
+    }
     else if (active && event.code === 'Space' && !event.target?.closest?.('button')) toggleMicrophone()
     else return false
     event.preventDefault()
