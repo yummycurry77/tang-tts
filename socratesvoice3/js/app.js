@@ -137,7 +137,12 @@ function config(feature = 'chat') { return featureConfig(settings, feature) }
 function providerTestConfig() { return { provider: settings.provider, apiKey: settings.apiKey, baseUrl: settings.baseUrl, modelId: settings.modelId, reasoningEffort: settings.reasoningEffort } }
 function searchConfig() { return { apiKey: settings.searchApiKey, engineId: settings.searchEngineId } }
 
-const MODE_LABELS = { socratic: '蘇格拉底引導', guided: '引導思考／釐清', general: '一般對話' }
+const MODE_LABELS = { socratic: '蘇格拉底引導', guided: '引導思考', general: '一般對話' }
+const QUICK_PROMPTS = {
+  general: ['長庚大學的校園生活是什麼樣子？', '讀長庚資工有哪些出路？', '資工新生可以先學什麼？'],
+  socratic: ['用提問引導我理解二分搜尋', '排序為什麼會影響搜尋效率？', '用提問幫我比較堆疊與佇列'],
+  guided: ['一步步推導二分搜尋', '帶我拆解遞迴的基本情況', '帶我分析雙層迴圈的時間複雜度'],
+}
 function modeLabel(mode) { return MODE_LABELS[mode] || MODE_LABELS.socratic }
 
 function recordModeChange(previousMode, nextMode, source) {
@@ -694,7 +699,10 @@ function renderConnection() {
   const verified = configured && connectionCheck?.target === connectionFor(chat) ? connectionCheck.status : ''
   const badge = $('api-badge')
   badge.dataset.status = verified || (configured ? 'ready' : 'missing')
-  badge.querySelector('strong').textContent = verified === 'connected' ? '已連線' : verified === 'error' ? '連線失敗' : configured ? '已設定金鑰' : '尚未設定金鑰'
+  const label = verified === 'connected' ? '已連線' : verified === 'error' ? '連線失敗' : configured ? '已設定金鑰' : '尚未設定金鑰'
+  badge.querySelector('strong').textContent = label
+  badge.setAttribute('aria-label', `${label}，開啟設定`)
+  badge.title = `${label} · 開啟設定`
   $('setup-notice').hidden = configured
   const result = $('connection-result')
   const status = connectionCheck?.target === connectionFor(providerTestConfig()) ? connectionCheck.status : ''
@@ -1303,7 +1311,9 @@ function updateComposer() {
 
 function setSearchComposer(enabled) {
   searchComposer = enabled
-  $('search-toggle').setAttribute('aria-pressed', String(enabled))
+  const toggle = $('search-toggle')
+  toggle.setAttribute('aria-pressed', String(enabled))
+  toggle.title = enabled ? '網路搜尋（開啟）' : '網路搜尋（關閉）'
   $('composer-label').textContent = enabled ? '輸入搜尋關鍵詞' : '輸入訊息'
   $('composer-hint').textContent = enabled ? '網路搜尋模式 · Enter 搜尋 · Shift + Enter 換行' : 'Enter 送出 · Shift + Enter 換行'
   el.manual.placeholder = enabled ? '想搜尋什麼？' : '輸入你的問題…'
@@ -1397,6 +1407,11 @@ function syncMentorControls() {
   for (const button of $('mode-segments').querySelectorAll('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.mode === settings.mode))
   }
+  const prompts = QUICK_PROMPTS[settings.mode] || QUICK_PROMPTS.socratic
+  $('quick-prompts').querySelectorAll('[data-prompt]').forEach((button, index) => {
+    button.dataset.prompt = prompts[index]
+    button.querySelector('span').textContent = prompts[index]
+  })
 }
 
 function updateCharacterVoice() {
@@ -1505,6 +1520,21 @@ function setupCampusControls() {
     el.character.value = event.target.value
     el.character.dispatchEvent(new Event('change'))
   })
+  const more = $('topbar-more')
+  more.addEventListener('keydown', event => {
+    if (!more.open || event.key !== 'Escape') return
+    more.open = false
+    more.querySelector('summary').focus()
+    event.preventDefault()
+  })
+  document.addEventListener('click', event => {
+    if (!more.contains(event.target)) more.open = false
+  })
+  $('hologram-toggle').addEventListener('click', () => {
+    if (!more.open) return
+    more.querySelector('summary').focus()
+    more.open = false
+  }, { capture: true })
   $('settings-preview').addEventListener('click', () => { closeSettings(); $('tang-preview').click() })
   for (const button of $('mode-segments').querySelectorAll('[data-mode]')) {
     button.addEventListener('click', () => { el.mode.value = button.dataset.mode; el.mode.dispatchEvent(new Event('change')) })
