@@ -207,7 +207,7 @@
       </main>
     </div>
     <section id="hologram-screen" class="hologram-screen" aria-label="全息投影舞台" hidden>
-      <div id="hologram-stage" class="hologram-stage" data-captions="right">
+      <div id="hologram-stage" class="hologram-stage" data-captions="off">
         <div id="hologram-avatar" class="hologram-avatar"></div>
         <div class="hologram-subtitles">
           <p id="hologram-status"></p>
@@ -219,6 +219,7 @@
       <div id="hologram-controls" class="hologram-controls" aria-label="投影控制" hidden>
         <button id="hologram-exit" type="button" title="退出投影（Esc）">退出投影</button>
         <button id="hologram-calibrate" type="button" aria-controls="hologram-calibration" aria-expanded="false" title="光學校正（C）"><svg class="ui-icon" aria-hidden="true"><use href="#i-settings"/></svg>校正</button>
+        <button id="hologram-toggle-captions" type="button" aria-pressed="false" title="顯示或隱藏投影字幕（T）">字幕</button>
         <button id="hologram-mic" type="button" title="切換麥克風（空白鍵）"><svg class="ui-icon" aria-hidden="true"><use href="#i-mic"/></svg><span>麥克風</span></button>
       </div>
       <section id="hologram-calibration" class="hologram-calibration" aria-labelledby="calibration-title" hidden>
@@ -227,8 +228,9 @@
           <label><input name="flipX" type="checkbox"> 水平翻轉</label>
           <label><input name="flipY" type="checkbox"> 垂直翻轉</label>
           <label>旋轉角度<select name="rotation"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></label>
-          <label>字幕位置<select name="captions"><option value="right">右側</option><option value="left">左側</option><option value="below">下方</option><option value="off">關閉</option></select></label>
-          <label>角色大小<output></output><input name="scale" type="range" min="45" max="155"></label>
+          <label><input name="showCaptions" type="checkbox"> 顯示字幕</label>
+          <label>字幕位置<select name="captions"><option value="right">右側</option><option value="left">左側</option><option value="below">下方</option></select></label>
+          <label>角色大小<output></output>%<input name="scale" type="range" min="45" max="300"></label>
 <label>水平偏移<output></output><input name="offsetX" type="range" min="-45" max="45"></label>
 <label>垂直偏移<output></output><input name="offsetY" type="range" min="-45" max="45"></label>
 <label>對比度<output></output><input name="contrast" type="range" min="75" max="185"></label>
@@ -241,6 +243,6 @@
         <button id="hologram-reset" type="button">重設為預設值</button>
       </section>
     </section>
-    <script type="module" src="./js/app.js?v=continuous-voice-input"></script>
+    <script type="module" src="./js/app.js?v=projection-controls"></script>
   </body>
 </html>

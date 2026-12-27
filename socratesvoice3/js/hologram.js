@@ -1,9 +1,8 @@
 const STORAGE = 'socrates.hologram.calibration.v1'
-const POSITIONS = ['right', 'left', 'below', 'off']
 const COLORS = { white: '#fff7e7', amber: '#ffd37b', blue: '#9eeaff' }
 const DEFAULTS = {
   flipX: false, flipY: false, rotation: 0, scale: 100, offsetX: 0, offsetY: 0,
-  contrast: 115, brightness: 100, featherMask: 12, captions: 'right', textSize: 100, opacity: 100, color: 'white',
+  contrast: 115, brightness: 100, featherMask: 12, showCaptions: false, captions: 'right', textSize: 100, opacity: 100, color: 'white',
 }
 
 export function createHologram({ avatar, toggleMicrophone, toggleDialogue }) {
@@ -12,6 +11,7 @@ export function createHologram({ avatar, toggleMicrophone, toggleDialogue }) {
   const stage = find('hologram-stage')
   const panel = find('hologram-calibration')
   const controls = find('hologram-controls')
+  const captionsButton = find('hologram-toggle-captions')
   const portrait = find('avatar-stage')
   const anchor = document.createComment('campus avatar')
   portrait.before(anchor)
@@ -49,7 +49,8 @@ export function createHologram({ avatar, toggleMicrophone, toggleDialogue }) {
     style.setProperty('--projection-label-size', `${config.textSize / 100}`)
     style.setProperty('--projection-label-opacity', `${config.opacity / 100}`)
     style.setProperty('--projection-label-color', COLORS[config.color])
-    stage.dataset.captions = config.captions
+    stage.dataset.captions = config.showCaptions ? config.captions : 'off'
+    captionsButton.setAttribute('aria-pressed', String(config.showCaptions))
     for (const field of fields) {
       if (field.type === 'checkbox') field.checked = config[field.name]
       else field.value = config[field.name]
@@ -152,7 +153,13 @@ export function createHologram({ avatar, toggleMicrophone, toggleDialogue }) {
     channel?.postMessage({ type: 'projection-state', ...snapshot })
   }
 
+  function toggleCaptions() {
+    preferences.showCaptions = !preferences.showCaptions
+    apply(true)
+  }
+
   find('hologram-toggle').addEventListener('click', () => setActive(!active))
+  captionsButton.addEventListener('click', toggleCaptions)
   find('hologram-exit').addEventListener('click', () => setActive(false))
   find('hologram-mic').addEventListener('click', toggleMicrophone)
   find('hologram-calibrate').addEventListener('click', () => showCalibration(panel.hidden))
@@ -183,7 +190,7 @@ export function createHologram({ avatar, toggleMicrophone, toggleDialogue }) {
     if (key === 'h') setActive(!active)
     else if (key === 'm') toggleDialogue()
     else if (active && key === 'c') showCalibration(panel.hidden)
-    else if (active && key === 't') { preferences.captions = POSITIONS[(POSITIONS.indexOf(preferences.captions) + 1) % POSITIONS.length]; apply(true) }
+    else if (active && key === 't') toggleCaptions()
     else if (active && key === 'escape') { if (!panel.hidden) showCalibration(false); else setActive(false) }
     else if (active && event.code === 'Space' && !event.target?.closest?.('button')) toggleMicrophone()
     else return false
