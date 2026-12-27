@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { mathSegments } from '../js/math-render.js'
-import { parseBoardAnalysis, splitBoardReply, normalizeBoardPlan } from '../js/board-plan.js'
+import { boardExplanationPlan, parseBoardAnalysis, referencesBoardWork, splitBoardReply, normalizeBoardPlan } from '../js/board-plan.js'
 import { boardExamples } from '../js/ai-board-examples.js'
 import { prepareSpeechText } from '../js/speech-synthesis.js'
 
@@ -59,4 +59,22 @@ test('converts LaTeX for both speech engines and drops model drawing JSON', () =
   assert.equal(zh.replace(/\s/g, ''), '根號x分之1小於或等於x的2次方乘以3除以2加減1不等於0')
   assert.equal(prepareSpeechText('\\(\\frac{1}{2}\\)', 'en-US'), '1 over 2')
   assert.equal(prepareSpeechText('{"mode":"demo","steps":[]}'), '')
+})
+
+test('routes a reference to handwritten work without treating a supplied equation as a snapshot request', () => {
+  assert.equal(referencesBoardWork('請解釋我剛剛寫的算式', true), true)
+  assert.equal(referencesBoardWork('這個方程式怎麼解？', true), true)
+  assert.equal(referencesBoardWork('幫我解釋一下', true), true)
+  assert.equal(referencesBoardWork('幫我解釋一下', false), false)
+  assert.equal(referencesBoardWork('這個方程式怎麼解？', false), false)
+  assert.equal(referencesBoardWork('在白板上畫 y=3x-7', true), false)
+  assert.equal(referencesBoardWork('解釋白板上的題目，為什麼我算出 x=7？', true), true)
+})
+
+test('displays a model’s equations even when it omitted a drawing plan or math delimiters', () => {
+  const plan = boardExplanationPlan('分配後 3x+6=18。接著 $3x=12$，所以 x=4。')
+  assert.deepEqual(plan.steps.map(step => step.actions[0].latex), ['3x+6=18', '3x=12', 'x=4'])
+  assert.equal(boardExplanationPlan('先看 $7x+4=25$，再看 $7x=21$。', { guided: true }).steps.length, 1)
+  assert.equal(boardExplanationPlan('請先把等式兩邊減去四。', { includeText: true }).steps[0].actions[0].type, 'text')
+  assert.equal(boardExplanationPlan('早安。'), null)
 })

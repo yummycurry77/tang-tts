@@ -1,3 +1,5 @@
+import { mathSegments } from './math-render.js'
+
 const colors = new Set(['#b42318', '#a65100', '#0f766e', '#334e68', '#f39800'])
 const typeColors = new Map([['circle', '#b42318'], ['axes', '#334e68'], ['curve', '#0f766e'], ['polygon', '#0f766e'], ['arc', '#0f766e']])
 const plain = (value, limit) => typeof value === 'string' ? value.trim().slice(0, limit) : ''
@@ -129,13 +131,45 @@ export function parseBoardAnalysis(value, options) {
   return { text: cleanSummary, spoken: cleanSpoken, plan: normalizeBoardPlan(body, options) || plan }
 }
 
+export function referencesBoardWork(value, boardOpen = false) {
+  const text = String(value ?? '').normalize('NFKC')
+  if (/(?:我(?:剛才|剛剛|現在)?(?:在.{0,8})?[寫畫]的|(?:看|讀|分析|參考|解釋|解答)(?:一下|這個|目前的)?(?:白板|畫布|板書|手寫|筆跡)|\b(?:on|from)\s+(?:the\s+)?(?:whiteboard|board|canvas)\b.*\b(?:my|written|shown)\b|\bwhat i (?:wrote|drew)\b)/iu.test(text)) return true
+  if (mathSegments(text).some(part => part.latex) || /[=^√∫]|[0-9]\s*[+\-*/×÷]/u.test(text)) return false
+  if (/(?:白板|畫布|板書)(?:上|裡|內|中)?(?:的|這|那|我寫)|\b(?:read|explain|solve|analy[sz]e) (?:what is |what's |the .+ )?on the (?:whiteboard|canvas|board)\b/iu.test(text)) return true
+  if (!boardOpen) return false
+  if (/^(?:可以|能不能)?(?:請|幫我|請你|請幫我)?(?:解釋|解答|解題|算)(?:一下|嗎|給我聽)*[。？！?!]*$/u.test(text.trim())) return true
+  return /(?:這|那)(?:一)?(?:道|條|個)?(?:題|算式|方程式|公式|圖|步驟)|\bthis (?:equation|problem|formula|drawing|step)\b/iu.test(text)
+}
+
+export function boardExplanationPlan(value, { guided = false, includeText = false } = {}) {
+  const text = String(value ?? '').trim()
+  if (!text || /^[\[{]/.test(text)) return null
+  const formulas = mathSegments(text).flatMap(part => {
+    if (part.latex !== undefined) return [part.latex]
+    // Models sometimes omit delimiters around simple equations.
+    return (part.text.match(/[0-9a-z()+.\-−^*/×÷\s]+[=≤≥≠][0-9a-z()+.\-−^*/×÷\s]+/giu) || [])
+      .map(equation => equation.trim())
+      .filter(equation => /\d/.test(equation) && !/[a-z]{2,}/i.test(equation))
+      .map(equation => equation.replaceAll('×', '\\times ').replaceAll('÷', '\\div '))
+  })
+  const unique = [...new Set(formulas)].slice(0, guided ? 1 : 4)
+  const steps = unique.map((latex, i) => ({
+    caption: '第 ' + (i + 1) + ' 個算式',
+    actions: [{ type: 'math', x: .08, y: .09 + i * .20, latex }],
+  }))
+  if (!steps.length && includeText) {
+    steps.push({ caption: '白板解說', actions: [{ type: 'text', x: .08, y: .12, text: text.slice(0, 240) }] })
+  }
+  return normalizeBoardPlan({ mode: 'demo', steps })
+}
+
 export function boardPlanInstructions(mode, vision = false) {
   const response = vision
-    ? '只輸出 JSON 物件 {"summary":"簡短分析，可用 LaTeX","spoken":"自然口語，不含 LaTeX","mode":"overlay","steps":[]}。非數學分析可保留 steps 為空陣列。'
-    : '課堂白板已連線。若本輪的數學問題適合視覺化，請先完整輸出原有 JSON 或文字，再於最末尾另加 <board_plan>{"mode":"demo","steps":[{"step":1,"caption":"短解說","actions":[…]}]}</board_plan>。寒暄及非數學問題省略區塊。'
+    ? '只輸出 JSON 物件 {"summary":"簡短分析，可用 LaTeX","spoken":"自然口語，不含 LaTeX","mode":"overlay","steps":[]}。看得清楚的數學題務必提供至少一步有效動作。每步可以只放一個 math，給具體算式。無法辨識時說明原因，請學生補寫或口述；非數學分析才可省略繪圖。'
+    : '課堂白板已連線。解題、解釋算式、推導或畫圖時，請在原有 JSON 內加 boardPlan，例如 "boardPlan":{"mode":"demo","steps":[{"step":1,"caption":"合併同類項","actions":[{"type":"math","x":0.1,"y":0.15,"latex":"3x=12"}]}]}。若是純文字回覆，將同一個計畫放在末尾的 <board_plan>…</board_plan>。寒暄及非數學問題省略繪圖。'
   const guidance = mode === 'general'
     ? '一般對話可依序完整示範。'
-    : '引導模式僅提供第一個提示步驟，可圈出錯誤或示範第一步，避免揭露最終答案。'
+    : '引導模式的 summary、spoken、reply 與 steps 均僅提供第一個提示步驟，可圈出錯誤或示範第一步，避免揭露最終答案。'
   return response + '\n' + guidance + '\n' +
     '當學生白板有正確可定位的筆跡時用 overlay 標註截圖；空白、無截圖、畫滿或獨立教學時用 demo。' +
     '每步包含 step、caption、actions。其他座標以圖面左上角為 (0,0)，右下角為 (1,1)。' +

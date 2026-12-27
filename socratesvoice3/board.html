@@ -156,7 +156,7 @@
               <button class="icon-button panel-close" id="analysisClose" type="button" title="關閉分析面板" aria-label="關閉分析面板"><svg class="icon" aria-hidden="true"><use href="#board-close"/></svg></button>
             </div>
             <label class="analysis-prompt-label" for="analysisPrompt">分析提示（可選）</label>
-            <textarea id="analysisPrompt" rows="2" maxlength="1000" placeholder="例如：請找出這個解題步驟可能的錯誤。"></textarea>
+            <textarea id="analysisPrompt" rows="2" maxlength="1000" placeholder="例如：請解釋白板上的算式，並寫出下一步。"></textarea>
             <p class="analysis-result" id="analysisResult">按下「AI 分析白板」後，會擷取目前白板畫面並送到模型。</p>
           </section>
           <section class="search-panel" id="searchPanel" aria-label="AI 網路搜尋結果" hidden>
@@ -221,6 +221,6 @@
   </main>
 
   <script defer src="./vendor/katex/katex.min.js"></script>
-  <script type="module" src="./js/board.js"></script>
+  <script type="module" src="./js/board.js?v=board-work"></script>
 </body>
 </html>

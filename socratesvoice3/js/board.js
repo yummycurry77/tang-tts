@@ -158,6 +158,7 @@ let statusTimer = 0;
 let autosaveTimer = 0;
 let analysisRequestId = "";
 let analysisAnchor = null;
+let conversationSnapshot = null;
 let analysisReplyReceived = false;
 let analysisPending = false;
 let currentVoiceState = "idle";
@@ -1211,6 +1212,29 @@ function sendToParent(message) {
   return true;
 }
 
+async function sendConversationSnapshot(requestId) {
+  conversationSnapshot = { requestId, anchor: null };
+  if (!strokes.length) {
+    sendToParent({ type: "socrates.board.snapshot-result", requestId });
+    return;
+  }
+  try {
+    confirmStickyEdit();
+    const capture = captureBoardImage();
+    const anchor = captureTeachingAnchor();
+    const metadata = getAnalysisMetadata();
+    conversationSnapshot = { requestId, anchor };
+    const image = await capture;
+    if (conversationSnapshot?.requestId === requestId) {
+      sendToParent({ type: "socrates.board.snapshot-result", requestId, image, metadata });
+    }
+  } catch {
+    if (conversationSnapshot?.requestId === requestId) {
+      sendToParent({ type: "socrates.board.snapshot-result", requestId, error: "目前無法擷取白板畫面。" });
+    }
+  }
+}
+
 async function requestBoardAnalysis() {
   if (analysisPending) return;
   showSidebarPanel(analysisPanel);
@@ -1316,7 +1340,7 @@ function syncConversationHistory(entries) {
 }
 
 function handleParentMessage(event) {
-  if (event.source !== window.opener) return;
+  if (!window.opener || event.source !== window.opener) return;
   if (window.location.origin !== "null" && event.origin !== window.location.origin) return;
   const message = event.data || {};
   if (message.type === "socrates.board.ready-ack") {
@@ -1471,8 +1495,14 @@ function handleParentMessage(event) {
     }
     return;
   }
+  if (message.type === "socrates.board.snapshot-request" && typeof message.requestId === "string") {
+    void sendConversationSnapshot(message.requestId);
+    return;
+  }
   if (message.type === "socrates.board.draw-plan") {
-    teachingBoard.show(message.boardPlan);
+    if (message.requestId && conversationSnapshot?.requestId !== message.requestId) return;
+    const anchor = message.requestId ? conversationSnapshot.anchor : undefined;
+    if (teachingBoard.show(message.boardPlan, anchor)) showStatus("已顯示 AI 教學步驟。");
     return;
   }
   if (message.requestId !== analysisRequestId) return;
@@ -1483,8 +1513,8 @@ function handleParentMessage(event) {
     setAnalysisPending(false);
     analysisReplyReceived = true;
     setAnalysisResult(message.text || "模型沒有回傳分析內容。");
-    if (message.boardPlan) teachingBoard.show(message.boardPlan, analysisAnchor);
-    showStatus("AI 白板分析完成。");
+    const drawn = message.boardPlan && teachingBoard.show(message.boardPlan, analysisAnchor);
+    showStatus(drawn ? "AI 白板分析完成，已顯示教學步驟。" : "AI 白板分析完成，本次回覆只有文字。");
   } else if (message.type === "socrates.board.followup-queued") {
     setAnalysisPending(false);
     if (!analysisReplyReceived) setAnalysisResult(message.message || "白板分析完成，等待目前語音朗讀結束…", "pending");
@@ -1546,6 +1576,7 @@ function clearAllLocalData() {
   resetBoardCanvas();
   teachingBoard.clear();
   analysisAnchor = null;
+  conversationSnapshot = null;
   analysisReplyReceived = false;
   questionHistory = [];
   questionHistoryIndex = -1;

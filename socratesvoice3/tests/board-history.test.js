@@ -35,8 +35,8 @@ test('history sync retains every entry, while model context remains limited', ()
   context.messages = []
   context.replayHistoryEntry(assistantId)
   assert.equal(calls.length, 2)
-  assert.match(app, /generateReply\(config\(\), messages\.slice\(-20\)/)
-  assert.match(app, /generateGuidedReply\(config\(\), messages\.slice\(-20\)/)
+  assert.match(app, /generateReply\(targetConfig, messages\.slice\(-20\)/)
+  assert.match(app, /generateGuidedReply\(targetConfig, messages\.slice\(-20\)/)
   assert.match(app, /generateSearchQuery\(config\('search'\), messages\.slice\(-20\)/)
 })
 
