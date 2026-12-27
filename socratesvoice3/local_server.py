@@ -78,7 +78,7 @@ def main():
                 wants_json = 'application/json' in self.headers.get('Accept', '')
                 timing = [] if wants_json and self.headers.get('X-Tang-Visemes') == '1' else None
                 with lock:
-                    audio, sr = tts.synth(text, style='A', speed=speed, use_cache=timing is None, timing=timing)
+                    audio, sr = tts.synth(text, style='A', speed=speed, timing=timing)
                     body = to_wav_bytes(audio, sr)
                 content_type = 'audio/wav'
                 if wants_json:

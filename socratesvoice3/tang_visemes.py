@@ -14,10 +14,14 @@ def mouth_cues(audio, sample_rate, timing):
     fps = 30
     shapes = [CLOSED] * math.ceil(len(audio) * fps / sample_rate)
     for start, end, phone in timing:
-        if not phone[-1].isdigit():
+        if phone is None:
+            # Prerecorded audio has no phoneme timing. Follow its amplitude.
+            mouth = 'mouth-ah'
+        elif phone[-1].isdigit():
+            final = phone.rstrip('0123456789')
+            mouth = 'mouth-oo' if final in ROUNDED else 'mouth-ee' if final in WIDE else 'mouth-ah'
+        else:
             continue
-        final = phone.rstrip('0123456789')
-        mouth = 'mouth-oo' if final in ROUNDED else 'mouth-ee' if final in WIDE else 'mouth-ah'
         first = max(0, round(start * fps / sample_rate) - 1)
         for frame in range(first, min(len(shapes), round(end * fps / sample_rate))):
             center = round((frame + .5) * sample_rate / fps)

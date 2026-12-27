@@ -84,15 +84,15 @@ h1, h2, h3, p { margin: 0; }
 .socrates { background: var(--paper-warm); border: 6px solid white; box-shadow: 0 0 0 1px var(--brand-soft-border), var(--shadow); z-index: 2; overflow: hidden; }
 .asset-ready .avatar-image { display: block; }
 .asset-ready .socrates { display: none; }
-.avatar-surface .rigby-portrait { display: none; border-radius: inherit; background: #e7f1e9; }
+.avatar-surface .rigby-portrait { display: none; border-radius: inherit; background: var(--paper-warm); }
 .avatar-surface.rigby-active .rigby-portrait { display: block; }
 .avatar-surface.rigby-active .avatar-image { display: none; }
 .hologram-stage .avatar-surface .rigby-portrait { background: transparent; }
 .thought-cloud {
   position: absolute; z-index: 4; top: 12%; left: calc(50% + var(--portrait) * .27);
   width: clamp(46px, 12vw, 64px); height: 42px; display: grid; place-items: center;
-  border-radius: 48% 54% 48% 54%; background: #fff; color: #936321;
-  box-shadow: 0 4px 13px #3e594125; opacity: 0; visibility: hidden;
+  border-radius: 48% 54% 48% 54%; background: var(--panel); color: var(--gold);
+  box-shadow: 0 4px 13px #5c361025; opacity: 0; visibility: hidden;
   transition: opacity .2s, visibility .2s; pointer-events: none;
 }
 .thought-cloud::before, .thought-cloud::after {

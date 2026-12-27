@@ -59,7 +59,7 @@ export class RigbyAvatarRenderer {
       await image.decode()
       return [side, image]
     }))
-    const parts = await Promise.all(slots.map(async ([slot, attachments]) => ({
+    const partsReady = Promise.all(slots.map(async ([slot, attachments]) => ({
       slot,
       images: await Promise.all(attachments.map(async ([name, width, height]) => {
         const image = new Image()
@@ -68,7 +68,7 @@ export class RigbyAvatarRenderer {
         return { name, width, height, image }
       })),
     })))
-    const [arm, irises] = await Promise.all([armReady, irisesReady])
+    const [arm, irises, parts] = await Promise.all([armReady, irisesReady, partsReady])
     this.arms = Object.fromEntries(arm)
     this.fullIrises = Object.fromEntries(irises)
     if (this.destroyed) return
@@ -85,6 +85,7 @@ export class RigbyAvatarRenderer {
 
   sample(time) {
     const frames = this.clips[this.state] ?? this.clips.idle
+    if (this.reduceMotion.matches) return frames[0]
     const length = frames.length - 1
     const frame = ((Math.max(0, time - this.epoch) * this.fps) / 1000) % length
     const index = Math.floor(frame), mix = frame - index
@@ -184,7 +185,7 @@ export class RigbyAvatarRenderer {
   draw = time => {
     const { ctx, canvas } = this
     const sample = this.sample(time)
-    const blend = Math.min(1, Math.max(0, (time - this.epoch) / 180))
+    const blend = this.reduceMotion.matches ? 1 : Math.min(1, Math.max(0, (time - this.epoch) / 180))
     const scale = Math.min(canvas.width, canvas.height) / 700
     const floor = (canvas.height + 700 * scale) / 2
     const elapsed = this.audio ? this.audio.context.currentTime - this.audio.start : -1

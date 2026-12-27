@@ -192,7 +192,10 @@ class TangTTS:
         offset = 0
         for s in parts:
             y = self._cached(s.strip(), style) if use_cache else None
-            if y is not None: self.last_cached += 1
+            if y is not None:
+                self.last_cached += 1
+                if timing is not None:
+                    timing.append((offset, offset + len(y), None))
             else:
                 segment = [] if timing is not None else None
                 y = self._one(s.strip(), sid, speed, noise, noise_dp, steady, segment)
