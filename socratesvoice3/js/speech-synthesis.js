@@ -1,10 +1,12 @@
+import { latexToSpeechText } from './latex-speech.js'
+
 export function cleanSpeechText(value) {
   return String(value || '').replace(/```[\s\S]*?```/g, '').replace(/https?:\/\/\S+/g, '').replace(/[*_#>`~]/g, '').replace(/\s+/g, ' ').trim()
 }
 
 // Keep displayed source text intact; only make common leftovers easier to read aloud.
 export function prepareSpeechText(value, language = 'zh-TW') {
-  const input = String(value || '')
+  const input = latexToSpeechText(value, language)
   if (!String(language).toLowerCase().startsWith('zh')) return cleanSpeechText(input)
   let text = cleanSpeechText(input.replace(/(?<=\d)\s*\*\s*(?=\d)/gu, '乘以'))
   const words = { AI: '人工智慧', API: '程式介面', TTS: '文字轉語音' }

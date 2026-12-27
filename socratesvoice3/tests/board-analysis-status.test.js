@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 
-const html = readFileSync(new URL('../board.html', import.meta.url), 'utf8')
+const html = readFileSync(new URL('../js/board.js', import.meta.url), 'utf8')
 function source(start, end) {
   const first = html.indexOf(start)
   const last = html.indexOf(end, first)
@@ -18,8 +18,8 @@ test('whiteboard analysis status tracks analysis while preserving the current vo
   const voiceToggleButton = { dataset: {}, setAttribute(key, value) { this[key] = value }, querySelector: selector => selector === 'use' ? icon : label }
   const analyzeBtn = { querySelector: () => ({}) }
   const context = vm.createContext({ analysisPending: false, currentVoiceState: 'idle', currentVoiceDetail: '', voiceStatus, voiceToggleButton, analyzeBtn, liveLabel: {}, liveText: {} })
-  vm.runInContext(source('function updateVoiceControls(', '\n    function showQuestionLayer('), context)
-  vm.runInContext(source('function setAnalysisPending(', '\n    }') + '\n}', context)
+  vm.runInContext(source('function updateVoiceControls(', '\nfunction showQuestionLayer('), context)
+  vm.runInContext(source('function setAnalysisPending(', '\n}') + '\n}', context)
   context.updateVoiceControls('idle')
   context.setAnalysisPending(true)
   assert.equal(voiceStatus.textContent, '分析白板中')

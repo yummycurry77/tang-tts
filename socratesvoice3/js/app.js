@@ -1,3 +1,6 @@
+import { latexToSpeechText } from './latex-speech.js'
+import { boardPlanInstructions, parseBoardAnalysis, splitBoardReply } from './board-plan.js'
+import { renderMath } from './math-render.js'
 import { CHARACTERS, characterProfile } from '../avatar/characters.config.js'
 import { createCharacterSpeaker } from './character-speaker.js?v=mouth-motion'
 import { createAvatarManager } from '../avatar/avatar-manager.js?v=single-arm'
@@ -257,7 +260,7 @@ function lessonJsonReply(raw) {
   const reply = String(payload?.reply || payload?.text || '').trim()
   const topicIds = Array.isArray(payload?.topicIds) ? payload.topicIds.map((item) => String(item)) : []
   const sourceRefs = Array.isArray(payload?.sourceRefs) ? payload.sourceRefs.map((item) => String(item)).slice(0, 8) : []
-  return { reply: reply || String(raw || '').trim(), topicIds, sourceRefs }
+  return { reply: splitBoardReply(reply || raw).text, topicIds, sourceRefs }
 }
 
 async function correctLessonTranscript(text, signal) {
@@ -335,9 +338,20 @@ async function submitLessonTurn(text, session, turn) {
     const prompt = `<lesson_material>\n${relevant.map((item) => `[${item.fileId} p.${item.page}] ${item.text}`).join('\n\n')}\n</lesson_material>\n<topics>\n${topicState}\n</topics>\n<recent_discussion>\n${recent}\n</recent_discussion>\n<student_message>\n${studentText}\n</student_message>\n請選擇本輪真正觸及的主題，並提出下一個最有教學價值的問題。`
     const teacherGuide = lessonTeacherGuideText(lessonSession)
     state.set(STATES.THINKING, '正在根據講義思考下一個問題…')
-    const raw = await generateStructuredText(config('lesson'), [{ role: 'user', content: prompt }], { system: `${LESSON_TURN_SYSTEM}${teacherGuide ? `\n教師指引（需遵守）：\n${teacherGuide}` : ''}\n${settings.language === 'en-US' ? '使用英文。' : '使用台灣繁體中文。'}`, signal: activeAbort.signal, maxTokens: 900, temperature: 0.5 })
+    const teachingBoard = boardWindow && !boardWindow.closed
+    const system = [
+      LESSON_TURN_SYSTEM,
+      teacherGuide ? '教師指引（需遵守）：\n' + teacherGuide : '',
+      settings.language === 'en-US' ? '使用英文。' : '使用台灣繁體中文。',
+      '數學式可用 $…$ 包住 LaTeX，並正確跳脫 JSON 中的反斜線。',
+      teachingBoard ? boardPlanInstructions('guided') : '',
+    ].filter(Boolean).join('\n')
+    const raw = await generateStructuredText(config('lesson'), [{ role: 'user', content: prompt }], {
+      system, signal: activeAbort.signal, maxTokens: teachingBoard ? 1600 : 900, temperature: 0.5,
+    })
     if (!state.isCurrent(session, turn)) return
-    const result = lessonJsonReply(raw)
+    const { text: replyText, plan } = splitBoardReply(raw, { guided: true })
+    const result = lessonJsonReply(replyText)
     if (!result.reply) throw new Error('模型沒有產生可朗讀的講義回覆。')
     const knownIds = new Set(lessonSession.topics.map((topic) => topic.id))
     result.topicIds = result.topicIds.filter((id) => knownIds.has(id))
@@ -345,6 +359,7 @@ async function submitLessonTurn(text, session, turn) {
     lessonSession.topics = lessonSession.topics.map((topic) => result.topicIds.includes(topic.id) ? { ...topic, status: 'asked' } : topic)
     lessonSession = saveLessonSession(lessonSession)
     messages = [...messages, { role: 'assistant', content: result.reply, source: 'lesson' }]
+    if (teachingBoard && plan) postBoardMessage({ type: 'socrates.board.draw-plan', boardPlan: plan })
     lastReply = result.reply; activeSpeakingText = result.reply; playbackInterruptible = true; el.replay.hidden = false; renderConversation(); showBoardQuestion(result.reply); lightReply(); state.set(STATES.SPEAKING); speaker.speak(result.reply)
     postBoardMessage({ type: 'socrates.board.lesson-turn-result', sessionId: lessonSession.sessionId, topicIds: result.topicIds, sourceRefs: result.sourceRefs, text: result.reply })
     return result.reply
@@ -627,16 +642,22 @@ function handleBoardMessage(event) {
   boardAnalysisAbort = controller
   boardAnalysisInFlight = true
   postBoardMessage({ type: 'socrates.board.analysis-started', requestId, modelId: boardConfig.modelId })
+  const analysisMode = settings.mode
   generateVisionReply(boardConfig, {
     image: message.image,
     metadata: message.metadata || null,
     prompt: typeof message.prompt === 'string' ? message.prompt : '',
     language: settings.language,
+    mode: analysisMode,
     signal: controller.signal,
   }).then((reply) => {
     if (controller.signal.aborted || boardAnalysisRequestId !== requestId) return
-    postBoardMessage({ type: 'socrates.board.analysis-result', requestId, text: reply, modelId: boardConfig.modelId })
-    queueBoardFollowUp(reply, requestId)
+    const result = parseBoardAnalysis(reply, { guided: analysisMode !== 'general' })
+    postBoardMessage({
+      type: 'socrates.board.analysis-result', requestId, text: result.text, modelId: boardConfig.modelId,
+      ...(result.plan ? { boardPlan: result.plan } : {}),
+    })
+    queueBoardFollowUp(latexToSpeechText(result.spoken, settings.language), requestId)
   }).catch((error) => {
     if (controller.signal.aborted || boardAnalysisRequestId !== requestId) return
     postBoardMessage({ type: 'socrates.board.analysis-error', requestId, error: error instanceof Error ? error.message : '白板分析失敗。' })
@@ -1004,8 +1025,7 @@ function renderConversation() {
   $('voice-reply-bubble').hidden = !lastAssistant
   $('voice-transcript').textContent = lastUser ? lastUser.displayContent || lastUser.content : ''
   const reply = lastAssistant?.content || ''
-  if ($('voice-reply').textContent !== reply) {
-    $('voice-reply').textContent = reply
+  if (renderMath($('voice-reply'), reply)) {
     const captions = $('stage-captions')
     if (captions) captions.scrollTop = 0
   }
@@ -1242,16 +1262,23 @@ async function submitText(text, session = state.session, turn = state.nextTurn()
   activeAbort = new AbortController()
   const target = connectionFor(config())
   try {
-    const rawReply = settings.mode === 'guided'
-      ? await generateGuidedReply(config(), messages.slice(-20), { language: settings.language, guidedState, signal: activeAbort.signal })
-      : await generateReply(config(), messages.slice(-20), { language: settings.language, mode: settings.mode, includeBoard: true, signal: activeAbort.signal })
+    const teachingBoard = !source && Boolean(boardWindow && !boardWindow.closed)
+    const mode = settings.mode
+    const rawReply = mode === 'guided'
+      ? await generateGuidedReply(config(), messages.slice(-20), { language: settings.language, guidedState, teachingBoard, signal: activeAbort.signal })
+      : await generateReply(config(), messages.slice(-20), { language: settings.language, mode, includeBoard: true, teachingBoard, signal: activeAbort.signal })
     if (!state.isCurrent(session, turn)) return
     connectionCheck = { target, status: 'connected' }
-    const guidedReply = settings.mode === 'guided' ? normalizeGuidedReply(rawReply) : null
-    const boardReply = settings.mode === 'guided' ? null : normalizeBoardReply(rawReply)
-    const reply = guidedReply?.reply || boardReply?.reply || rawReply
+    const { text: replyBody, plan } = splitBoardReply(rawReply, { guided: mode !== 'general' })
+    const guidedReply = mode === 'guided' ? normalizeGuidedReply(replyBody) : null
+    const boardReply = mode === 'guided' ? null : normalizeBoardReply(replyBody)
+    const reply = splitBoardReply(guidedReply?.reply || boardReply?.reply || replyBody).text || '模型沒有回傳可讀取的回覆。'
     if (guidedReply) guidedState = { ...guidedState, ...guidedReply }
-    messages = [...messages, { role: 'assistant', content: reply, ...(settings.mode === 'guided' ? { source: 'guided' } : {}) }]; lastReply = reply; activeSpeakingText = reply; playbackInterruptible = true; el.replay.hidden = false; renderConversation(); showBoardQuestion(settings.mode === 'guided' ? guidedReply : boardReply); lightReply(); state.set(STATES.SPEAKING); speaker.speak(reply); return reply
+    messages = [...messages, { role: 'assistant', content: reply, ...(mode === 'guided' ? { source: 'guided' } : {}) }]; lastReply = reply; activeSpeakingText = reply; playbackInterruptible = true; el.replay.hidden = false; renderConversation(); showBoardQuestion(mode === 'guided' ? guidedReply : boardReply); lightReply()
+    if (teachingBoard && plan) postBoardMessage({ type: 'socrates.board.draw-plan', boardPlan: plan })
+    state.set(STATES.SPEAKING)
+    speaker.speak(reply)
+    return reply
   } catch (error) {
     if (!state.isCurrent(session, turn)) return
     const message = error instanceof Error ? error.message : '模型請求失敗。'
@@ -1297,7 +1324,8 @@ function renderHistory(entries) {
     const role = document.createElement('strong')
     role.textContent = { user: '你', assistant: 'AI 導師', system: '對話設定' }[entry.role]
     const message = document.createElement('p')
-    message.textContent = entry.content
+    if (entry.role === 'assistant' || entry.source === 'board') renderMath(message, entry.text)
+    else message.textContent = entry.text
     article.append(role, message)
     if (entry.role === 'assistant') {
       const playback = document.createElement('button')

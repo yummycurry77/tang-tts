@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 
-const html = readFileSync(new URL('../board.html', import.meta.url), 'utf8')
+const html = readFileSync(new URL('../js/board.js', import.meta.url), 'utf8')
 
 test('analysis stays open until the user switches panels, without cancelling the request', () => {
   const start = html.indexOf('function setSidebarOpen(')

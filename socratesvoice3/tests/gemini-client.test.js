@@ -35,7 +35,7 @@ test('whiteboard vision request sends an image message to the configured model',
     const body = JSON.parse(request.init.body)
     assert.equal(body.model, 'gemma-4-26b-a4b-it')
     assert.match(body.messages[0].content, /中文語音表達規則/)
-    assert.equal(body.max_completion_tokens, 900)
+    assert.equal(body.max_completion_tokens, 2200)
     assert.equal(body.messages[1].content[0].text.includes('請找出解題錯誤。'), true)
     assert.deepEqual(body.messages[1].content[1], { type: 'image_url', image_url: { url: 'data:image/png;base64,AAAA' } })
     assert.equal(request.init.body.includes('sk-secret'), false)

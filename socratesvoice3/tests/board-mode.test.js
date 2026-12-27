@@ -13,8 +13,9 @@ test('whiteboard uses one toggle button for recording and pausing', async () => 
   assert.equal(html.includes('id="voiceRecordButton"'), false)
   assert.equal(html.includes('id="voicePauseButton"'), false)
   assert.equal(html.includes('id="voiceToggleButton"'), true)
-  assert.equal(html.includes('voice-stop-request'), true)
-  assert.equal(html.includes('voice-start-request'), true)
+  const script = await readFile(new URL('../js/board.js', import.meta.url), 'utf8')
+  assert.equal(script.includes('voice-stop-request'), true)
+  assert.equal(script.includes('voice-start-request'), true)
 })
 
 test('whiteboard no longer renders the fixed-board control', async () => {
@@ -27,12 +28,13 @@ test('whiteboard drawing tools are visible and the pen is active at startup', as
   const html = await readFile(new URL('../board.html', import.meta.url), 'utf8')
   assert.doesNotMatch(html, /whiteboardToolsToggle/)
   assert.match(html, /class="icon-button active" data-tool="pen"/)
-  assert.match(html, /let activeTool = "pen"/)
+  const script = await readFile(new URL('../js/board.js', import.meta.url), 'utf8')
+  assert.match(script, /let activeTool = "pen"/)
   assert.match(html, /id="penWidth"/)
 })
 
 test('clearing the whiteboard conversation also clears the AI-message history immediately', async () => {
-  const html = await readFile(new URL('../board.html', import.meta.url), 'utf8')
+  const html = await readFile(new URL('../js/board.js', import.meta.url), 'utf8')
   const clearHandlerStart = html.indexOf('clearConversationBtn.addEventListener')
   const clearHandlerEnd = html.indexOf('});', clearHandlerStart)
   const clearHandler = html.slice(clearHandlerStart, clearHandlerEnd)

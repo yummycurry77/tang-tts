@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 
 const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8')
-const board = readFileSync(new URL('../board.html', import.meta.url), 'utf8')
+const board = readFileSync(new URL('../js/board.js', import.meta.url), 'utf8')
 const index = readFileSync(new URL('../index.html', import.meta.url), 'utf8')
 function part(text, start, end) {
   const from = text.indexOf(start)
@@ -17,7 +17,7 @@ test('history sync retains every entry, while model context remains limited', ()
   const messages = Array.from({ length: 30 }, (_, i) => ({ role: i % 2 ? 'assistant' : 'user', content: `第${i}則` }))
   const sent = [], calls = []
   const voiceTurn = new Map(['voice-transcript', 'voice-reply', 'voice-turn', 'voice-transcript-bubble', 'voice-reply-bubble', 'quick-prompts'].map(id => [id, {}]))
-  const context = vm.createContext({ messages, historyIds: new WeakMap(), nextHistoryId: 0,
+  const context = vm.createContext({ messages, historyIds: new WeakMap(), nextHistoryId: 0, renderMath: (target, value) => { target.textContent = value; return true },
     $: id => voiceTurn.get(id), el: { menu: { open: false } }, hologram: { update() {} },
     postBoardMessage: message => sent.push(message), stopAll: () => calls.push('stop'), speakFromUserGesture: value => calls.push(value) })
   vm.runInContext(part(app, 'function replayHistoryEntry(', '\nfunction resetRecognition()'), context)
@@ -48,8 +48,8 @@ function element(tag) {
 
 test('board history shows all entries safely and replays only assistant entries', () => {
   const historyList = element('div'), sent = []
-  const context = vm.createContext({ historyList, document: { createElement: element }, sendToParent: message => { sent.push(message); return true } })
-  vm.runInContext(part(board, 'let followHistory = true;', '\n    function handleParentMessage('), context)
+  const context = vm.createContext({ historyList, renderMath: (target, value) => { target.textContent = value }, document: { createElement: element }, sendToParent: message => { sent.push(message); return true } })
+  vm.runInContext(part(board, 'let followHistory = true;', '\nfunction handleParentMessage('), context)
   context.renderConversationHistory([{ id: 1, role: 'user', text: '<b>你好</b>' }, { id: 2, role: 'assistant', text: '這是回覆。' }])
   assert.equal(historyList.children.length, 2)
   assert.equal(historyList.children[0].children[1].textContent, '<b>你好</b>')
@@ -62,7 +62,7 @@ test('board history shows all entries safely and replays only assistant entries'
   context.renderConversationHistory([])
   assert.equal(historyList.children[0].textContent, '目前還沒有對話。')
   assert.equal(index.includes('id="conversation-list"'), false)
-  assert.equal(board.includes('id="historyBtn"'), true)
+  assert.match(readFileSync(new URL('../board.html', import.meta.url), 'utf8'), /id="historyBtn"/)
 })
 
 test('a new student turn returns the open sidebar to captions after analysis', () => {
@@ -74,7 +74,7 @@ test('a new student turn returns the open sidebar to captions after analysis', (
     showSidebarPanel(panel) { switches.push(panel); context.currentPanel = panel },
     renderConversationHistory: entries => rendered.push(entries),
   })
-  vm.runInContext(part(board, 'function syncConversationHistory(', '\n    function handleParentMessage('), context)
+  vm.runInContext(part(board, 'function syncConversationHistory(', '\nfunction handleParentMessage('), context)
   const student = { id: 1, role: 'user' }
   const analysis = { id: 2, role: 'user', source: 'board' }
   const reply = { id: 3, role: 'assistant' }

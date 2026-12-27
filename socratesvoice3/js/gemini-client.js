@@ -1,3 +1,4 @@
+import { boardPlanInstructions } from './board-plan.js'
 import { DEFAULTS, PROVIDERS, providerFor } from './settings.js'
 
 const CHINESE_SPEECH_RULE = '中文語音表達規則：以中文回覆時，所有給使用者閱讀或朗讀的自然語言內容，盡量使用台灣繁體中文，避免夾雜英文字母、英文單字與英文縮寫。專有名詞優先使用通行的中文譯名或用中文解釋，例如將 AI 說成「人工智慧」、API 說成「程式介面」、TTS 說成「文字轉語音」；已有中文說法時，不要再附上英文原名或括號縮寫。不易翻譯的英文縮寫，優先用中文逐字母音譯；英文單字或名稱可用常見中文譯名或改寫句子，讓句子自然且意思不變。避免在朗讀文字中使用數學、百分比、斜線或其他特殊符號，改用「加上」、「等於」、「百分之」、「或」等合適的中文說法，並使用一般中文標點。中文朗讀中的選項以「第一個、第二個」等中文稱呼，避免唸英文字母。若使用者明確要求英文回覆、英文教學、翻譯、原文或程式碼，依其要求保留必要英文。這項規則僅調整自然語言表達，不可改動 JSON 欄位名稱、固定列舉值、識別碼、程式碼、網址、搜尋關鍵詞所需的精確名稱、引用來源或學生原始轉錄；也不可為了避免英文而捏造翻譯或改變原意。'
@@ -113,11 +114,11 @@ function imageToDataUrl(image) {
   })
 }
 
-function visionMessages(imageDataUrl, prompt, metadata, language) {
+function visionMessages(imageDataUrl, prompt, metadata, language, mode) {
   const languageRule = language === 'en-US' ? '使用英文回覆。' : '使用台灣繁體中文回覆。'
   const metadataText = metadata ? `\n白板輔助資料（只作為位置與物件類型參考，影像內容優先）：${JSON.stringify(metadata)}` : ''
   return [
-    { role: 'system', content: `${VISION_SYSTEM}\n${languageRule}\n${CHINESE_SPEECH_RULE}` },
+    { role: 'system', content: `${VISION_SYSTEM}\n${languageRule}\n${CHINESE_SPEECH_RULE}\n${boardPlanInstructions(mode, true)}` },
     { role: 'user', content: [
       { type: 'text', text: `${prompt || '請分析這張白板，整理目前的想法、步驟與可能需要釐清的地方。'}${metadataText}` },
       { type: 'image_url', image_url: { url: imageDataUrl } },
@@ -125,7 +126,12 @@ function visionMessages(imageDataUrl, prompt, metadata, language) {
   ]
 }
 
-export async function generateReply(config, messages, { language = 'zh-TW', mode = 'socratic', includeBoard = false, signal } = {}) {
+function mathReplyInstructions(system, mode, teachingBoard) {
+  const formulas = '需要呈現數學式時，在字幕用 $…$ 或 $$…$$ 包住 LaTeX，播放時會轉為口語。若回覆為 JSON，請正確跳脫反斜線。'
+  return [system, formulas, teachingBoard ? boardPlanInstructions(mode) : ''].filter(Boolean).join('\n')
+}
+
+export async function generateReply(config, messages, { language = 'zh-TW', mode = 'socratic', includeBoard = false, teachingBoard = false, signal } = {}) {
   if (!config.apiKey.trim()) throw new Error('請先輸入 API Key。')
   if (!config.modelId.trim()) throw new Error('請先設定模型 ID。')
   const languageRule = language === 'en-US' ? '使用英文回覆。' : '使用台灣繁體中文回覆。'
@@ -133,7 +139,8 @@ export async function generateReply(config, messages, { language = 'zh-TW', mode
   const modeRule = mode === 'general' ? '目前是一般對話模式，請直接完成使用者要求。' : '目前是蘇格拉底模式：先簡短回應，再提出一個具體引導問題。'
   const boardRule = includeBoard ? '\n請額外判斷哪些內容值得顯示在白板。只輸出 JSON，不要 Markdown：{"reply":"可直接朗讀的回覆","board":{"show":false,"title":"重要標題或問題；沒有就留空","message":"給使用者觀看的重點或引導；沒有就留空","items":["重要條列項目"],"options":[{"label":"A","text":"選項內容"}]}}。只有重要概念、關鍵引導問題、定義、決策、提醒、步驟、選項或總結才 board.show=true；一般寒暄、重複語句或不適合觀看的內容設為 false。items 與 options 各最多 8 項，每項不超過 240 字。' : ''
   const system = `${modeSystem}\n${languageRule}\n${modeRule}${boardRule}`
-  const request = conversationBody(config, messages, system)
+  const instructions = mathReplyInstructions(system, mode, teachingBoard)
+  const request = conversationBody(config, messages, instructions, { maxTokens: teachingBoard ? 2200 : 512 })
   const body = await requestJson(request.url, request.init, { signal })
   const text = request.native ? (body.candidates?.[0]?.content?.parts || []).map((part) => part.text || '').join('') : extractResponseText(body)
   if (!text.trim()) {
@@ -143,7 +150,7 @@ export async function generateReply(config, messages, { language = 'zh-TW', mode
   return text.trim()
 }
 
-export async function generateGuidedReply(config, messages, { language = 'zh-TW', guidedState = {}, signal } = {}) {
+export async function generateGuidedReply(config, messages, { language = 'zh-TW', guidedState = {}, teachingBoard = false, signal } = {}) {
   if (!config.apiKey.trim()) throw new Error('請先輸入 API Key。')
   if (!config.modelId.trim()) throw new Error('請先設定模型 ID。')
   const languageRule = language === 'en-US' ? '使用英文回覆；question、summary、items 也使用英文。' : '使用台灣繁體中文回覆。'
@@ -157,7 +164,8 @@ export async function generateGuidedReply(config, messages, { language = 'zh-TW'
   const contextualMessages = messages.map((message, index) => index === messages.length - 1 && message.role === 'user'
     ? { ...message, content: `本輪使用者訊息：\n${message.content}\n\n目前引導狀態（僅供參考，請根據最新訊息更新）：\n${stateText}` }
     : message)
-  const request = conversationBody(config, contextualMessages, `${GUIDED_SYSTEM}\n${languageRule}`, { temperature: 0.45, maxTokens: 1100 })
+  const instructions = mathReplyInstructions(`${GUIDED_SYSTEM}\n${languageRule}`, 'guided', teachingBoard)
+  const request = conversationBody(config, contextualMessages, instructions, { temperature: 0.45, maxTokens: teachingBoard ? 2200 : 1100 })
   const body = await requestJson(request.url, request.init, { signal })
   const text = request.native ? (body.candidates?.[0]?.content?.parts || []).map((part) => part.text || '').join('') : extractResponseText(body)
   if (!text.trim()) throw new Error('模型已回應，但沒有可讀取的引導思考內容。')
@@ -175,18 +183,18 @@ export async function generateStructuredText(config, messages, { system, signal,
   return text.trim()
 }
 
-export async function generateVisionReply(config, { image, prompt = '', metadata = null, language = 'zh-TW', signal } = {}) {
+export async function generateVisionReply(config, { image, prompt = '', metadata = null, language = 'zh-TW', mode = 'general', signal } = {}) {
   if (!config.apiKey.trim()) throw new Error('請先輸入 API Key。')
   if (!config.modelId.trim()) throw new Error('請先設定模型 ID。')
   const imageDataUrl = await imageToDataUrl(image)
   const base = cleanBaseUrl(config.baseUrl || providerFor(config.provider).defaultBaseUrl)
-  const messages = visionMessages(imageDataUrl, prompt, metadata, language)
+  const messages = visionMessages(imageDataUrl, prompt, metadata, language, mode)
   if (config.provider === 'google' && googleNative(base)) {
     const match = /^data:(image\/[\w.+-]+);base64,([\s\S]+)$/i.exec(imageDataUrl)
     if (!match) throw new Error('白板圖片格式無效，請使用 base64 圖片。')
     const response = await requestJson(`${base}/models/${encodeURIComponent(config.modelId)}:generateContent`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.apiKey },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: messages[0].content }] }, contents: [{ role: 'user', parts: [{ text: messages[1].content[0].text }, { inline_data: { mime_type: match[1], data: match[2] } }] }], generationConfig: { maxOutputTokens: 900 } }),
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: messages[0].content }] }, contents: [{ role: 'user', parts: [{ text: messages[1].content[0].text }, { inline_data: { mime_type: match[1], data: match[2] } }] }], generationConfig: { maxOutputTokens: 2200 } }),
     }, { signal })
     const text = (response.candidates?.[0]?.content?.parts || []).map(part => part.text || '').join('')
     if (!text.trim()) throw new Error('模型已回應，但沒有可讀取的白板分析內容。')
@@ -196,7 +204,7 @@ export async function generateVisionReply(config, { image, prompt = '', metadata
     model: config.modelId,
     messages,
     ...(config.provider === 'openai' ? {} : { temperature: 0.3 }),
-    max_completion_tokens: 900,
+    max_completion_tokens: 2200,
   }
   const response = await requestJson(`${base}/chat/completions`, {
     method: 'POST',
