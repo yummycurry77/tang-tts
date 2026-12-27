@@ -172,8 +172,8 @@ button, summary { -webkit-tap-highlight-color:transparent; }
 .color-swatch[data-color="#1d4ed8"] { --swatch-color:#1d4ed8; }
 .color-swatch[data-color="#15803d"] { --swatch-color:#15803d; }
 
-#board.panning { cursor:grab; }
-#board.dragging-pan { cursor:grabbing; }
+#board.panning { cursor:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2228%22%20height%3D%2228%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M8%2013V5a1.5%201.5%200%200%201%203%200v6-7a1.5%201.5%200%200%201%203%200v7-5a1.5%201.5%200%200%201%203%200v6-3a1.5%201.5%200%200%201%203%200v5a8%208%200%200%201-8%208h-1a6%206%200%200%201-5-3l-3-5a1.5%201.5%200%200%201%202.4-1.7L8%2015Z%22%20fill%3D%22%23543317%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.6%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E") 14 13, grab; }
+#board.dragging-pan { cursor:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2228%22%20height%3D%2228%22%20viewBox%3D%220%200%2024%2024%22%3E%3Cpath%20d%3D%22M7%2012V9a2%202%200%200%201%204%200V7a2%202%200%200%201%204%200v1a2%202%200%200%201%204%200v3a2%202%200%200%201%203%201.7V15a7%207%200%200%201-7%207h-3a6%206%200%200%201-5-2.5l-4-5a2%202%200%200%201%203-2.6l1%201.1Z%22%20fill%3D%22%23543317%22%20stroke%3D%22%23fff%22%20stroke-width%3D%221.6%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E") 14 13, grabbing; }
 .board-navigation { position:absolute; z-index:5; bottom:7px; left:8px; display:flex; align-items:center; gap:2px; padding:3px; border:1px solid var(--border); border-radius:999px; background:var(--bg); box-shadow:var(--shadow); }
 #app .board-navigation button { min-height:28px; border:0; border-radius:999px; padding:3px 7px; color:var(--gold); font-size:.78rem; }
 #app #zoomLevel { min-width:49px; font-variant-numeric:tabular-nums; }
