@@ -64,3 +64,30 @@ test('board history shows all entries safely and replays only assistant entries'
   assert.equal(index.includes('id="conversation-list"'), false)
   assert.equal(board.includes('id="historyBtn"'), true)
 })
+
+test('a new student turn returns the open sidebar to captions after analysis', () => {
+  const historyPanel = {}, analysisPanel = {}
+  const switches = [], rendered = []
+  const context = vm.createContext({
+    sidebar: { hidden: false }, currentPanel: analysisPanel, historyPanel,
+    latestStudentMessageId: null, hasConversationSnapshot: false,
+    showSidebarPanel(panel) { switches.push(panel); context.currentPanel = panel },
+    renderConversationHistory: entries => rendered.push(entries),
+  })
+  vm.runInContext(part(board, 'function syncConversationHistory(', '\n    function handleParentMessage('), context)
+  const student = { id: 1, role: 'user' }
+  const analysis = { id: 2, role: 'user', source: 'board' }
+  const reply = { id: 3, role: 'assistant' }
+  context.syncConversationHistory([student])
+  context.syncConversationHistory([student, analysis, reply])
+  assert.equal(switches.length, 0)
+  const next = { id: 4, role: 'user' }
+  context.syncConversationHistory([student, analysis, reply, next])
+  assert.deepEqual(switches, [historyPanel])
+  assert.equal(rendered.at(-1).at(-1), next)
+  context.currentPanel = analysisPanel
+  context.syncConversationHistory([student, analysis, reply, next])
+  context.sidebar.hidden = true
+  context.syncConversationHistory([{ id: 5, role: 'user' }])
+  assert.equal(switches.length, 1)
+})

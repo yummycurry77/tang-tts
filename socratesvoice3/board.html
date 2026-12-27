@@ -1541,6 +1541,8 @@
 
     let followHistory = true;
     let historyScrollTop = 0;
+    let latestStudentMessageId = null;
+    let hasConversationSnapshot = false;
     function restoreHistoryScroll() {
       if (historyList.clientHeight) historyList.scrollTop = followHistory ? historyList.scrollHeight : historyScrollTop;
     }
@@ -1586,6 +1588,18 @@
       restoreHistoryScroll();
     }
 
+    function syncConversationHistory(entries) {
+      const latestStudent = entries.findLast(entry =>
+        entry.role === "user" && entry.source !== "board" && entry.source !== "search-request"
+      );
+      const nextId = latestStudent?.id ?? null;
+      const newStudentTurn = hasConversationSnapshot && nextId !== null && nextId !== latestStudentMessageId;
+      latestStudentMessageId = nextId;
+      hasConversationSnapshot = true;
+      if (newStudentTurn && !sidebar.hidden && currentPanel !== historyPanel) showSidebarPanel(historyPanel);
+      renderConversationHistory(entries);
+    }
+
     function handleParentMessage(event) {
       if (event.source !== window.opener) return;
       if (window.location.origin !== "null" && event.origin !== window.location.origin) return;
@@ -1613,7 +1627,7 @@
         return;
       }
       if (message.type === "socrates.board.conversation-history") {
-        renderConversationHistory(Array.isArray(message.entries) ? message.entries : []);
+        syncConversationHistory(Array.isArray(message.entries) ? message.entries : []);
         return;
       }
       if (message.type === "socrates.board.clear-all") {
@@ -1818,7 +1832,7 @@
       const sidebarWasOpen = !sidebar.hidden;
       showSidebarPanel(historyPanel);
       setSidebarOpen(sidebarWasOpen);
-      renderConversationHistory([]);
+      syncConversationHistory([]);
       analysisRequestId = "";
       setAnalysisPending(false);
       setAnalysisResult("按下「AI 分析白板」後，會擷取目前白板畫面並送到模型。");
@@ -3019,6 +3033,7 @@
     voiceToggleButton.addEventListener("click", () => {
       if (!requireMainPage("語音互動")) return;
       const interruptible = voiceToggleButton.dataset.interruptible === "true";
+      if (!interruptible && !sidebar.hidden && currentPanel !== historyPanel) showSidebarPanel(historyPanel);
       sendToParent({ type: interruptible ? "socrates.board.voice-stop-request" : "socrates.board.voice-start-request" });
     });
     voiceQuestionButton.addEventListener("click", showLatestQuestion);
