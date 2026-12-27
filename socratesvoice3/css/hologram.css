@@ -34,10 +34,10 @@ html[data-display-mode="hologram"] .app-shell { display: none; }
 .hologram-stage .avatar-surface canvas, .hologram-stage .avatar-image, .hologram-stage .socrates { width: 100%; }
 .hologram-stage.hard-edge .avatar-surface { mask-image: none; }
 .hologram-stage .waveform { bottom: 1%; }
-.hologram-stage .waveform i { width: 3px; background: #9ce8c2; }
+.hologram-stage .waveform i { width: 3px; background: var(--brand); }
 .hologram-stage .waveform i:nth-child(even) { background: #ffd37b; }
 .hologram-stage .portrait-ring { border-width: 1px; z-index: 3; pointer-events: none; }
-.hologram-stage .avatar-stage[data-state="listening"] .portrait-ring { border-color: #78c7a3; }
+.hologram-stage .avatar-stage[data-state="listening"] .portrait-ring { border-color: var(--brand); }
 .hologram-stage .avatar-stage[data-state="thinking"] .portrait-ring { border-color: #f5c479 transparent transparent transparent; }
 .hologram-stage .avatar-stage[data-state="speaking"] .avatar-surface { transform: var(--character-transform) scale(calc(1 + var(--mouth-open, 0) * .012)); }
 .hologram-subtitles {
@@ -62,24 +62,24 @@ html[data-display-mode="hologram"] .app-shell { display: none; }
 .hologram-stage[data-captions="below"] .hologram-subtitles { align-self: start; text-align: center; width: min(100%, 38em); margin-inline: auto; }
 .hologram-stage[data-captions="below"] #hologram-reply { font-size: .78em; }
 .hologram-stage[data-captions="below"] #hologram-reply[data-long="true"] { font-size: .65em; }
-.projection-guide { position: absolute; inset: 5%; border: 1px dashed #b7e3caa0; pointer-events: none; display: none; }
+.projection-guide { position: absolute; inset: 5%; border: 1px dashed #f5c486b8; pointer-events: none; display: none; }
 .calibrating .projection-guide { display: block; }
 .hologram-controls, .hologram-calibration {
-  z-index: 6; position: absolute; right: 14px; background: #131b17ed;
-  border: 1px solid #4b6255; border-radius: 16px; color: #f2f8f3; padding: 10px;
+  z-index: 6; position: absolute; right: 14px; background: #241a13ed;
+  border: 1px solid #6e5137; border-radius: 16px; color: #fff4e6; padding: 10px;
 }
 .hologram-controls { top: 14px; display: flex; gap: 6px; border-radius: 999px; }
 .hologram-controls button, .hologram-calibration button, .hologram-calibration select {
-  font: inherit; font-size: .86rem; color: inherit; background: #213329; min-height: 34px;
-  padding: 5px 10px; border: 1px solid #54715f; border-radius: 12px;
+  font: inherit; font-size: .86rem; color: inherit; background: #3b2a1e; min-height: 34px;
+  padding: 5px 10px; border: 1px solid #8d6949; border-radius: 12px;
 }
 .hologram-controls button { display: flex; align-items: center; gap: 4px; border-radius: 999px; }
 .hologram-controls .ui-icon { width: 16px; height: 16px; }
 .hologram-calibration { top: 72px; width: min(430px, calc(100% - 28px)); max-height: calc(100% - 86px); overflow: auto; }
 .calibration-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin: 9px 0; }
 .calibration-grid label { font-size: .82rem; min-width: 0; }
-.calibration-grid input[type="range"] { width: 100%; accent-color: #a4d2ba; }
-.calibration-grid input[type="checkbox"] { display: inline-grid; vertical-align: middle; }
+.calibration-grid input[type="range"] { width: 100%; accent-color: #f5c486; }
+.calibration-grid input[type="checkbox"] { border-color: #f5c486; display: inline-grid; vertical-align: middle; }
 .calibration-grid output { margin-inline-start: 5px; }
 .calibration-heading { display: flex; justify-content: space-between; align-items: center; }
 .calibration-heading h2 { font-size: 1.1rem; }
