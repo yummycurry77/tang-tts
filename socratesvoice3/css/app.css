@@ -84,6 +84,41 @@ h1, h2, h3, p { margin: 0; }
 .socrates { background: var(--paper-warm); border: 6px solid white; box-shadow: 0 0 0 1px var(--brand-soft-border), var(--shadow); z-index: 2; overflow: hidden; }
 .asset-ready .avatar-image { display: block; }
 .asset-ready .socrates { display: none; }
+.avatar-surface .rigby-portrait { display: none; border-radius: inherit; background: #e7f1e9; }
+.avatar-surface.rigby-active .rigby-portrait { display: block; }
+.avatar-surface.rigby-active .avatar-image { display: none; }
+.hologram-stage .avatar-surface .rigby-portrait { background: transparent; }
+.thought-cloud {
+  position: absolute; z-index: 4; top: 12%; left: calc(50% + var(--portrait) * .27);
+  width: clamp(46px, 12vw, 64px); height: 42px; display: grid; place-items: center;
+  border-radius: 48% 54% 48% 54%; background: #fff; color: #936321;
+  box-shadow: 0 4px 13px #3e594125; opacity: 0; visibility: hidden;
+  transition: opacity .2s, visibility .2s; pointer-events: none;
+}
+.thought-cloud::before, .thought-cloud::after {
+  content: ''; position: absolute; display: block; border-radius: 50%; background: #fff;
+}
+.thought-cloud::before { width: 13px; height: 10px; left: 3px; bottom: -4px; }
+.thought-cloud::after { width: 7px; height: 6px; left: -5px; bottom: -9px; }
+.thought-bulb {
+  position: relative; margin-bottom: 5px; width: 18px; height: 20px; border: 1.5px solid currentColor;
+  border-radius: 52% 52% 42% 42%; background: linear-gradient(to top, #ffcf69 50%, #fff9e8 50%);
+  background-size: 100% 205%; background-position: top;
+}
+.thought-bulb::after {
+  content: ''; position: absolute; width: 8px; height: 5px; left: 50%; top: 100%;
+  translate: -50%; border-radius: 0 0 4px 4px; background: currentColor;
+}
+.avatar-stage[data-character="tanggelad"]:is([data-state="thinking"], [data-reply-ready="true"]) .thought-cloud { opacity: 1; visibility: visible; }
+.avatar-stage[data-character="tanggelad"][data-state="thinking"] .thought-bulb { animation: thought-fill 6s ease-out forwards; }
+.avatar-stage[data-reply-ready="true"] .thought-bulb {
+  animation: none; background: #ffd558; box-shadow: 0 0 15px #ffbf35b0;
+}
+@keyframes thought-fill { from { background-position: top; } to { background-position: 50% 85%; } }
+@media (prefers-reduced-motion: reduce) {
+  .avatar-stage[data-state="thinking"] .thought-bulb { animation: none; }
+  .thought-cloud { transition: none; }
+}
 .avatar-stage[data-state="idle"] :is(.avatar-image,.socrates) { animation: breathe 5s ease-in-out infinite; }
 .portrait-ring { position: absolute; border: 2px solid var(--state-listening); opacity: 0; }
 .avatar-stage[data-state="listening"] .portrait-ring { animation: ring 1.7s ease-out infinite; }

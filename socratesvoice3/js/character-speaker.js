@@ -1,4 +1,5 @@
 import { createSpeaker, prepareSpeechText, splitSpeech } from './speech-synthesis.js?v=chinese-speech-20261202'
+import { speechEnvelope } from '../avatar/mouth-motion.js'
 
 export const avatarCharacter = (character) => character === 'tang' ? 'tanggelad' : character
 
@@ -77,7 +78,7 @@ export function createTangSpeaker(options) {
     const timeout = setTimeout(() => request.abort(), 60000)
     try {
       const response = await fetch('/api/tang-tts', {
-        method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'X-Tang-Visemes': '1' },
         body: JSON.stringify({ text, speed: options.getRate() }),
         signal: request.signal,
       })
@@ -86,7 +87,7 @@ export function createTangSpeaker(options) {
       }
       const payload = await response.json()
       if (typeof payload.wav !== 'string' || !payload.wav) throw new Error('語音資料不完整，請重試。')
-      return { wav: payload.wav }
+      return { wav: payload.wav, cues: Array.isArray(payload.cues) ? payload.cues : null }
     } catch (error) {
       // Playback may still be running when the next request fails.
       return { error }
@@ -112,10 +113,11 @@ export function createTangSpeaker(options) {
       if (current !== run) return
       let next = chunks.length ? requestChunk(chunks[0]) : null
       for (let index = 0; index < chunks.length; index += 1) {
-        const { wav, error } = await next
+        const { wav, cues, error } = await next
         if (current !== run) return
         if (error) throw error
         const pcm = pcmFromWav(wav)
+        const envelope = options.onSpeechAudio && speechEnvelope(pcm.channels[0], pcm.sampleRate)
         const buffer = context.createBuffer(pcm.channels.length, pcm.frames, pcm.sampleRate)
         pcm.channels.forEach((samples, channel) => buffer.copyToChannel(samples, channel))
         source = context.createBufferSource()
@@ -125,7 +127,9 @@ export function createTangSpeaker(options) {
         await new Promise(resolve => {
           finishPlayback = resolve
           source.onended = resolve
-          source.start()
+          const start = context.currentTime
+          source.start(start)
+          options.onSpeechAudio?.({ context, start, cues, envelope })
           if (index + 1 < chunks.length) next = requestChunk(chunks[index + 1])
           const detail = { text: chunks[index], index, total: chunks.length }
           options.onChunkStart?.(detail)

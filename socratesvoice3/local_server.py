@@ -3,6 +3,7 @@ import argparse
 import base64
 import json
 import math
+import mimetypes
 from pathlib import Path
 import sys
 import threading
@@ -12,6 +13,11 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT.parent))
 
+# Python's platform MIME database may map JavaScript ES modules to text/plain.
+# Browsers reject that MIME type for imported .mjs files, which prevents the
+# app module from running and leaves every control without its event handlers.
+mimetypes.add_type('text/javascript', '.mjs', strict=True)
+
 
 def main():
     parser = argparse.ArgumentParser()
@@ -19,6 +25,7 @@ def main():
     parser.add_argument('--open-browser', action='store_true')
     args = parser.parse_args()
     from tts_core import TangTTS, to_wav_bytes
+    from tang_visemes import mouth_cues
     print('載入湯校長語音模型…', flush=True)
     tts = TangTTS()
     lock = threading.Lock()
@@ -33,6 +40,11 @@ def main():
         def end_headers(self):
             self.send_header('Cache-Control', 'no-store')
             super().end_headers()
+
+        def guess_type(self, path):
+            if Path(path).suffix.lower() == '.mjs':
+                return 'text/javascript'
+            return super().guess_type(path)
 
         def do_POST(self):
             if self.path not in ('/api/tang-tts', '/api/transcribe'):
@@ -63,12 +75,17 @@ def main():
                 self.send_error(400, 'Invalid speech request')
                 return
             try:
+                wants_json = 'application/json' in self.headers.get('Accept', '')
+                timing = [] if wants_json and self.headers.get('X-Tang-Visemes') == '1' else None
                 with lock:
-                    audio, sr = tts.synth(text, style='A', speed=speed)
+                    audio, sr = tts.synth(text, style='A', speed=speed, use_cache=timing is None, timing=timing)
                     body = to_wav_bytes(audio, sr)
                 content_type = 'audio/wav'
-                if 'application/json' in self.headers.get('Accept', ''):
-                    body = json.dumps({'wav': base64.b64encode(body).decode('ascii')}).encode('utf-8')
+                if wants_json:
+                    payload = {'wav': base64.b64encode(body).decode('ascii')}
+                    if timing is not None:
+                        payload['cues'] = mouth_cues(audio, sr, timing)
+                    body = json.dumps(payload).encode('utf-8')
                     content_type = 'application/json'
                 self.send_response(200)
                 self.send_header('Content-Type', content_type)

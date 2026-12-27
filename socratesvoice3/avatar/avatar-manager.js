@@ -1,5 +1,6 @@
 import { characterProfile } from './characters.config.js'
 import { createAvatarPlayer } from './avatar-player.js'
+import { RigbyAvatarRenderer } from './rigby-avatar-renderer.js?v=single-arm'
 
 export class ImageAvatarRenderer {
   init(container, { image, onReady }) {
@@ -68,12 +69,13 @@ export class ImageAvatarRenderer {
   destroy() { this.generation += 1; this.player?.stop(); this.player = null }
 }
 
-export function createAvatarManager(stage, { image, caption, renderers = { image: ImageAvatarRenderer } }) {
+export function createAvatarManager(stage, { image, caption, renderers = { image: ImageAvatarRenderer, rigby: RigbyAvatarRenderer } }) {
   const surface = image.parentElement
   let renderer = null
   let rendererType = ''
   let character = characterProfile('human')
   let appearance = 'socrates', state = 'idle', displayMode = 'campus'
+  let speechAudio = null
   const resize = () => renderer?.resize(surface.clientWidth, surface.clientHeight)
   const observer = new ResizeObserver(resize)
   observer.observe(surface)
@@ -81,10 +83,10 @@ export function createAvatarManager(stage, { image, caption, renderers = { image
   const clamp = (value, min, max) => Number.isFinite(value) ? Math.max(min, Math.min(max, value)) : 0
   return {
     get character() { return character },
-    async setCharacter(id) {
+    async setCharacter(id, fallback = false) {
       character = characterProfile(id)
       stage.dataset.character = character.assets.manifestCharacter || character.id
-      const type = renderers[character.rendererType] ? character.rendererType : 'image'
+      const type = !fallback && renderers[character.rendererType] ? character.rendererType : 'image'
       if (type !== rendererType) {
         renderer?.destroy()
         renderer = new renderers[type]()
@@ -93,11 +95,17 @@ export function createAvatarManager(stage, { image, caption, renderers = { image
         renderer.setDisplayMode(displayMode)
         renderer.setState(state)
         renderer.setAppearance?.(appearance)
+        renderer.setSpeechAudio?.(speechAudio)
         resize()
       }
       const requestedCharacter = character
-      try { await renderer.loadCharacter(requestedCharacter) }
-      catch { if (character === requestedCharacter) stage.classList.remove('asset-ready') }
+      const requestedRenderer = renderer
+      try { await requestedRenderer.loadCharacter(requestedCharacter) }
+      catch {
+        if (character !== requestedCharacter || renderer !== requestedRenderer) return
+        if (type !== 'image') return this.setCharacter(id, true)
+        stage.classList.remove('asset-ready')
+      }
     },
     setVariant(mode) {
       stage.dataset.variant = mode === 'general' ? 'general' : 'socratic'
@@ -112,6 +120,8 @@ export function createAvatarManager(stage, { image, caption, renderers = { image
     },
     setEmotion(emotion) { renderer?.setEmotion(emotion) },
     setMouthOpen(value) { renderer?.setMouthOpen(clamp(value * character.lipSync.sensitivity, 0, 1)) },
+    setSpeechAudio(audio) { speechAudio = audio; renderer?.setSpeechAudio?.(audio) },
+    showReplyGesture() { renderer?.showReplyGesture?.() },
     setLookAt(x, y) { renderer?.setLookAt(clamp(x, -1, 1), clamp(y, -1, 1)) },
     setDisplayMode(mode) { displayMode = mode; renderer?.setDisplayMode(mode); resize() },
     destroy() { observer.disconnect(); window.removeEventListener('resize', resize); renderer?.destroy() },

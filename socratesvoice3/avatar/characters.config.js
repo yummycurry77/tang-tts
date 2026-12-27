@@ -21,7 +21,7 @@ const profiles = {
 export const CHARACTERS = Object.fromEntries(Object.entries(profiles).map(([id, profile]) => [id, {
   ...profile,
   id,
-  rendererType: 'image',
+  rendererType: id === 'tang' ? 'rigby' : 'image',
   assets: {
     manifestUrl: new URL('./manifest.json?v=78ef6040a875', import.meta.url).href,
     manifestCharacter: id === 'tang' ? 'tanggelad' : id,
@@ -29,6 +29,7 @@ export const CHARACTERS = Object.fromEntries(Object.entries(profiles).map(([id, 
     image: null,
     stateImages: {},
     modelUrl: null,
+    rigUrl: id === 'tang' ? new URL('./assets/tanggelad/rig/motion.json', import.meta.url).href : null,
   },
   transform: { scale: 1, offsetX: 0, offsetY: 0 },
   hologramAdjust: { contrast: 115, brightness: 100, featherMask: 12 },

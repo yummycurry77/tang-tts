@@ -99,7 +99,7 @@ class TangTTS:
             if p in self.meta['token_to_id']: out.append(p)
         return out
 
-    def _one(self, text, sid, speed, noise, noise_dp, steady=True):
+    def _one(self, text, sid, speed, noise, noise_dp, steady=True, timing=None):
         ph = self.phones(text)
         if not ph: return np.zeros(0, dtype=np.float32)
         ids = [self.meta['token_to_id'][p] for p in ph]
@@ -119,7 +119,14 @@ class TangTTS:
         self.last_dur = dur
         y = self.dec.run(None, {'m_p': m_p, 'logs_p': logs_p, 'dur': dur[None].astype(np.float32),
                                 'sid': sid, 'noise': np.array([noise], dtype=np.float32)})[0]
-        return self._apply_eq(y.reshape(-1).astype(np.float32))
+        y = self._apply_eq(y.reshape(-1).astype(np.float32))
+        if timing is not None and np.sum(dur) > 0:
+            edges = np.rint(np.r_[0, np.cumsum(dur)] * len(y) / np.sum(dur)).astype(int)
+            for i, phone in enumerate(ph):
+                start = 2 * i + 1 if self.meta['add_blank'] else i
+                end = start + (2 if self.meta['add_blank'] else 1)
+                timing.append((int(edges[start]), int(edges[end]), phone))
+        return y
 
     # 節奏：校長本人講話有明顯的輕重快慢（2025 開箱日影片量到的起伏比平均唸法大一倍以上），
     # 所以這裡不把每個字拉平（STEADY = 0，保留模型學到的校長本人節奏）；
@@ -174,7 +181,7 @@ class TangTTS:
             for j in nxt(fin): d[j] = max(d[j] * L, 4.0)
         return np.ceil(d)
 
-    def synth(self, text, style='A', speed=0.95, noise=None, noise_dp=None, pause=0.35, use_cache=True, steady=True):
+    def synth(self, text, style='A', speed=0.95, noise=None, noise_dp=None, pause=0.35, use_cache=True, steady=True, timing=None):
         """回傳 (audio float32, sample_rate)。長文字會依句號、問號切開，句間停頓 pause 秒。
         use_cache=True 時，跟預錄句子完全相同的句子直接用預錄版（語速固定）。"""
         ns, _, nd = self.meta['scales']
@@ -182,11 +189,17 @@ class TangTTS:
         sid = self.meta['styles'].get(style, 0)
         parts = [s for s in re.split(r'(?<=[。！？!?\n])', text) if s.strip()]
         gap = np.zeros(int(pause * self.sr), dtype=np.float32); out = []; self.last_cached = 0
+        offset = 0
         for s in parts:
             y = self._cached(s.strip(), style) if use_cache else None
             if y is not None: self.last_cached += 1
-            else: y = self._one(s.strip(), sid, speed, noise, noise_dp, steady)
+            else:
+                segment = [] if timing is not None else None
+                y = self._one(s.strip(), sid, speed, noise, noise_dp, steady, segment)
+                if segment:
+                    timing.extend((offset + start, offset + end, phone) for start, end, phone in segment)
             out += [y, gap]
+            offset += len(y) + len(gap)
         y = np.concatenate(out) if out else np.zeros(1, dtype=np.float32)
         return np.clip(y / (np.abs(y).max() + 1e-6) * 0.9, -1, 1), self.sr
 

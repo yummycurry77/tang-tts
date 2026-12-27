@@ -1,6 +1,6 @@
 import { CHARACTERS, characterProfile } from '../avatar/characters.config.js'
-import { createCharacterSpeaker } from './character-speaker.js?v=caption-sync'
-import { createAvatarManager } from '../avatar/avatar-manager.js'
+import { createCharacterSpeaker } from './character-speaker.js?v=mouth-motion'
+import { createAvatarManager } from '../avatar/avatar-manager.js?v=single-arm'
 import { createAudioLipSync } from '../avatar/audio-lipsync.js'
 import { createHologram } from './hologram.js?v=projection-controls'
 import { defaultModel, generateGuidedReply, generateReply, generateStructuredText, generateVisionReply, listModels, providerLabel } from './gemini-client.js?v=feature-models-20261203'
@@ -89,6 +89,13 @@ const LESSON_EVALUATION_SYSTEM = '你是課程討論評量助手。只根據提�
 const LESSON_CORRECTION_SYSTEM = '你是課程語音轉錄修飾助手。請根據教材脈絡修正語音辨識造成的錯字、同音字、專有名詞與標點，但不要改變學生原本的意思，不要補充學生沒有說的內容。若原文已清楚就原樣返回。只輸出 JSON，不要 Markdown：{"correctedText":"修飾後的學生原話"}'
 
 const avatar = createAvatarManager(el.avatarStage, { image: el.avatarImage, caption: el.avatarCaption })
+let replyLightTimer
+function lightReply() {
+  avatar.showReplyGesture()
+  clearTimeout(replyLightTimer)
+  el.avatarStage.dataset.replyReady = 'true'
+  replyLightTimer = setTimeout(() => delete el.avatarStage.dataset.replyReady, 650)
+}
 const lipSync = createAudioLipSync(value => {
   avatar.setMouthOpen(value)
   el.avatarStage.style.setProperty('--mouth-open', value)
@@ -115,6 +122,10 @@ const state = new ConversationState((next, detail) => {
   el.stopSpeaking.hidden = next !== STATES.SPEAKING
   el.startLabel.textContent = next === STATES.SPEAKING ? '停止朗讀' : next === STATES.THINKING ? '思考中' : '點擊說話'
   el.avatarStage.dataset.state = next
+  if (next !== STATES.SPEAKING) {
+    clearTimeout(replyLightTimer)
+    delete el.avatarStage.dataset.replyReady
+  }
   avatar.setState(next)
   if (next !== STATES.SPEAKING) lipSync.stop()
   hologram.update({ state: next, label: next === STATES.IDLE ? '' : label })
@@ -334,7 +345,7 @@ async function submitLessonTurn(text, session, turn) {
     lessonSession.topics = lessonSession.topics.map((topic) => result.topicIds.includes(topic.id) ? { ...topic, status: 'asked' } : topic)
     lessonSession = saveLessonSession(lessonSession)
     messages = [...messages, { role: 'assistant', content: result.reply, source: 'lesson' }]
-    lastReply = result.reply; activeSpeakingText = result.reply; playbackInterruptible = true; el.replay.hidden = false; renderConversation(); showBoardQuestion(result.reply); state.set(STATES.SPEAKING); speaker.speak(result.reply)
+    lastReply = result.reply; activeSpeakingText = result.reply; playbackInterruptible = true; el.replay.hidden = false; renderConversation(); showBoardQuestion(result.reply); lightReply(); state.set(STATES.SPEAKING); speaker.speak(result.reply)
     postBoardMessage({ type: 'socrates.board.lesson-turn-result', sessionId: lessonSession.sessionId, topicIds: result.topicIds, sourceRefs: result.sourceRefs, text: result.reply })
     return result.reply
   } catch (error) {
@@ -919,7 +930,8 @@ const speaker = createCharacterSpeaker({
   getRate: () => Number(settings.rate),
   getLang: () => settings.language,
   connectAudio: (context, source) => lipSync.connect(context, source),
-  onAudioEnd: () => lipSync.stop(),
+  onSpeechAudio: audio => avatar.setSpeechAudio(audio),
+  onAudioEnd: () => { lipSync.stop(); avatar.setSpeechAudio(null) },
   onPlaybackRequested: () => hologram.update({ chunk: '' }),
   onChunkStart: ({ text }) => {
     activeSpeakingChunk = text
@@ -1239,7 +1251,7 @@ async function submitText(text, session = state.session, turn = state.nextTurn()
     const boardReply = settings.mode === 'guided' ? null : normalizeBoardReply(rawReply)
     const reply = guidedReply?.reply || boardReply?.reply || rawReply
     if (guidedReply) guidedState = { ...guidedState, ...guidedReply }
-    messages = [...messages, { role: 'assistant', content: reply, ...(settings.mode === 'guided' ? { source: 'guided' } : {}) }]; lastReply = reply; activeSpeakingText = reply; playbackInterruptible = true; el.replay.hidden = false; renderConversation(); showBoardQuestion(settings.mode === 'guided' ? guidedReply : boardReply); state.set(STATES.SPEAKING); speaker.speak(reply); return reply
+    messages = [...messages, { role: 'assistant', content: reply, ...(settings.mode === 'guided' ? { source: 'guided' } : {}) }]; lastReply = reply; activeSpeakingText = reply; playbackInterruptible = true; el.replay.hidden = false; renderConversation(); showBoardQuestion(settings.mode === 'guided' ? guidedReply : boardReply); lightReply(); state.set(STATES.SPEAKING); speaker.speak(reply); return reply
   } catch (error) {
     if (!state.isCurrent(session, turn)) return
     const message = error instanceof Error ? error.message : '模型請求失敗。'
