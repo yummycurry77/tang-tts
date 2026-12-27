@@ -51,8 +51,11 @@
     .drawing-area { position:relative; min-height:0; overflow:hidden; display:grid; grid-template-rows:minmax(0,1fr) auto; background:#fff; }
     .canvas-frame { position:relative; min-height:0; overflow:hidden; }
     #board { position:absolute; inset:0; display:block; width:100%; height:100%; touch-action:none; cursor:crosshair; }
-    #board[data-tool="select"], #board.panning { cursor:grab; }
-    #board.dragging-pan { cursor:grabbing; }
+    #board[data-tool="select"] { cursor:crosshair; }
+    #board.selection-move, #board.panning, #board.dragging-pan {
+      cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4m12-8 4 4-4 4' fill='none' stroke='%23fff' stroke-width='4'/%3E%3Cpath d='M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4m12-8 4 4-4 4' fill='none' stroke='%231b2722' stroke-width='2'/%3E%3C/svg%3E") 12 12, move;
+    }
+
     .canvas-guide { position:absolute; inset:0; display:grid; place-content:center; padding:24px; text-align:center; pointer-events:none; color:#66796e; }
     .canvas-guide strong { font-size:1.05rem; color:#496354; }
     .canvas-guide span { font-size:.83rem; margin-top:5px; }
@@ -191,7 +194,7 @@
         <div class="tool-group" role="group" aria-label="繪圖工具">
           <button type="button" class="icon-button active" data-tool="pen" aria-pressed="true" title="畫筆" aria-label="畫筆"><svg class="icon" aria-hidden="true"><use href="#board-pen"/></svg></button>
           <button type="button" class="icon-button" data-tool="strokeEraser" aria-pressed="false" title="筆畫橡皮擦" aria-label="筆畫橡皮擦"><svg class="icon" aria-hidden="true"><use href="#board-erase"/></svg></button>
-          <button type="button" class="icon-button" data-tool="select" aria-pressed="false" title="選取／移動" aria-label="選取／移動"><svg class="icon" aria-hidden="true"><use href="#board-select"/></svg></button>
+          <button type="button" class="icon-button" data-tool="select" aria-pressed="false" title="拖曳框選，從選取框內拖曳移動" aria-label="框選／移動"><svg class="icon" aria-hidden="true"><use href="#board-select"/></svg></button>
         </div>
         <div class="tool-group" role="group" aria-label="筆觸設定">
            <button class="color-swatch active" type="button" data-color="#1b2722" style="--swatch-color:#1b2722" aria-pressed="true" title="黑色" aria-label="黑色"></button>
@@ -438,9 +441,10 @@
     let drawingPointerId = null;
     let strokeErasePointerId = null;
     let selectionPointerId = null;
-    let selectedStrokeId = null;
+    let selectedStrokeIds = new Set();
     let selectionStartWorld = null;
-    let selectionOriginalStroke = null;
+    let selectionOriginals = [];
+    let selectionMarquee = null;
     let selectionMoved = false;
     let stickyResizePointerId = null;
     let stickyResizeNoteId = null;
@@ -771,7 +775,7 @@
           if (y + lineHeight > top + maxHeight) break;
           targetCtx.fillText(lines[i], left, y);
         }
-      } else if (note.id === selectedStrokeId) {
+      } else if (selectedStrokeIds.has(note.id)) {
         targetCtx.fillStyle = "rgba(23, 32, 51, 0.34)";
         targetCtx.fillText("點編輯輸入文字", left, top);
       }
@@ -915,42 +919,46 @@
       ctx.restore();
     }
 
-    function drawSelectionBox() {
-      if (activeTool !== "select" || !selectedStrokeId) return;
-
-      const stroke = findStrokeById(selectedStrokeId);
-      const bounds = getStrokeBounds(stroke);
-      if (!bounds) return;
-
-      const padding = Math.max(8, (stroke.width || 1) * viewport.zoom / 2 + 6);
-      const topLeft = worldToScreen(bounds.minX, bounds.minY);
-      const bottomRight = worldToScreen(bounds.maxX, bounds.maxY);
-      const left = Math.min(topLeft.x, bottomRight.x) - padding;
-      const top = Math.min(topLeft.y, bottomRight.y) - padding;
-      const width = Math.abs(bottomRight.x - topLeft.x) + padding * 2;
-      const height = Math.abs(bottomRight.y - topLeft.y) + padding * 2;
-
-      ctx.save();
-      ctx.strokeStyle = "#0f8b8d";
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([6, 5]);
-      ctx.strokeRect(left, top, width, height);
-      ctx.setLineDash([]);
-      ctx.fillStyle = "#ffffff";
-      ctx.strokeStyle = "#0f8b8d";
-
-      const handles = [
-        [left, top],
-        [left + width, top],
-        [left + width, top + height],
-        [left, top + height]
-      ];
-      for (const [x, y] of handles) {
-        ctx.beginPath();
-        ctx.rect(x - 3, y - 3, 6, 6);
-        ctx.fill();
-        ctx.stroke();
+    function selectionBounds() {
+      let bounds = null;
+      for (const stroke of strokes) {
+        if (!selectedStrokeIds.has(stroke.id)) continue;
+        const box = getStrokeBounds(stroke);
+        if (!box) continue;
+        const pad = (stroke.width || 0) / 2 + 6 / viewport.zoom;
+        if (!bounds) bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+        bounds.minX = Math.min(bounds.minX, box.minX - pad);
+        bounds.minY = Math.min(bounds.minY, box.minY - pad);
+        bounds.maxX = Math.max(bounds.maxX, box.maxX + pad);
+        bounds.maxY = Math.max(bounds.maxY, box.maxY + pad);
       }
+      return bounds;
+    }
+
+    function insideSelection(world) {
+      if (!selectedStrokeIds.size) return false;
+      const bounds = selectionBounds();
+      return bounds && world.x >= bounds.minX && world.x <= bounds.maxX &&
+        world.y >= bounds.minY && world.y <= bounds.maxY;
+    }
+
+    function drawSelectionBox() {
+      if (activeTool !== "select") return;
+      const bounds = selectionMarquee || (selectedStrokeIds.size && selectionBounds());
+      if (!bounds) return;
+      const corner = worldToScreen(bounds.minX, bounds.minY);
+      const end = worldToScreen(bounds.maxX, bounds.maxY);
+      const width = end.x - corner.x;
+      const height = end.y - corner.y;
+      ctx.save();
+      if (selectionMarquee) {
+        ctx.fillStyle = "#1e5c451a";
+        ctx.fillRect(corner.x, corner.y, width, height);
+      }
+      ctx.strokeStyle = "#1e5c45";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([6, 4]);
+      ctx.strokeRect(corner.x, corner.y, width, height);
       ctx.restore();
     }
 
@@ -966,6 +974,8 @@
     }
 
     function setTool(tool) {
+      if (selectionPointerId !== null) cancelSelection();
+      canvas.classList.remove("selection-move");
       activeTool = tool;
       canvas.dataset.tool = tool;
       for (const button of toolbar.querySelectorAll("[data-tool]")) {
@@ -1802,11 +1812,12 @@
     }
 
     function resetBoardCanvas() {
+      if (selectionPointerId !== null) cancelSelection();
       clearTimeout(autosaveTimer);
       strokes = [];
       undoStack = [];
       redoStack = [];
-      selectedStrokeId = null;
+      selectedStrokeIds.clear();
       editingStickyId = null;
       editingStickyOriginal = null;
       stickyEditor.value = "";
@@ -1872,7 +1883,7 @@
         strokes = data.strokes.filter((stroke) => stroke.type !== "sticky").filter(isValidStroke).map(cloneStroke);
         undoStack = [];
         redoStack = [];
-        selectedStrokeId = null;
+        selectedStrokeIds.clear();
 
         viewport.x = 0;
         viewport.y = 0;
@@ -1926,10 +1937,7 @@
     function cancelDrawing() {
       drawingPointerId = null;
       strokeErasePointerId = null;
-      selectionPointerId = null;
-      selectionStartWorld = null;
-      selectionOriginalStroke = null;
-      selectionMoved = false;
+      cancelSelection();
       erasedStrokeIds.clear();
       currentStroke = null;
       previewShape = null;
@@ -1950,7 +1958,7 @@
       };
 
       strokes.push(note);
-      selectedStrokeId = note.id;
+      selectedStrokeIds = new Set([note.id]);
       setTool("select");
       markLayerDirty();
       pushUndoAction({
@@ -1963,7 +1971,7 @@
     }
 
     function handleStickyControl(event, control) {
-      selectedStrokeId = control.note.id;
+      selectedStrokeIds = new Set([control.note.id]);
       updateUndoButton();
 
       if (control.action === "delete") {
@@ -2111,64 +2119,87 @@
     }
 
     function beginSelection(event, world) {
-      confirmStickyEdit();
       selectionPointerId = event.pointerId;
       selectionStartWorld = world;
-      selectionMoved = false;
+      if (!insideSelection(world)) return;
+      selectionOriginals = strokes.flatMap((stroke, index) =>
+        selectedStrokeIds.has(stroke.id) ? [{ index, stroke }] : []
+      );
+      canvas.classList.add("selection-move");
+    }
 
-      const hit = findStrokeAt(world);
-      if (!hit) {
-        selectedStrokeId = null;
-        selectionOriginalStroke = null;
-        updateUndoButton();
+    function continueSelection(world, pointerId) {
+      if (selectionPointerId !== pointerId) return;
+      const dx = world.x - selectionStartWorld.x;
+      const dy = world.y - selectionStartWorld.y;
+      if (!selectionMoved && Math.hypot(dx, dy) < MIN_POINT_DISTANCE / viewport.zoom) return;
+      selectionMoved = true;
+
+      if (selectionOriginals.length) {
+        for (const { index, stroke } of selectionOriginals) {
+          const moved = cloneStroke(stroke);
+          translateStroke(moved, dx, dy);
+          strokes[index] = moved;
+        }
         markLayerDirty();
-        requestRedraw();
+      } else {
+        selectionMarquee = {
+          minX: Math.min(world.x, selectionStartWorld.x), maxX: Math.max(world.x, selectionStartWorld.x),
+          minY: Math.min(world.y, selectionStartWorld.y), maxY: Math.max(world.y, selectionStartWorld.y)
+        };
+      }
+      requestRedraw();
+    }
+
+    function endSelection(event) {
+      if (selectionPointerId !== event.pointerId) return;
+      if (event.type === "pointercancel") {
+        cancelSelection();
         return;
       }
 
-      selectedStrokeId = hit.stroke.id;
-      selectionOriginalStroke = cloneStroke(hit.stroke);
+      const point = getCanvasPoint(event);
+      const world = screenToWorld(point.x, point.y);
+      continueSelection(world, event.pointerId);
+
+      if (selectionOriginals.length && selectionMoved) {
+        pushUndoAction({ type: "move-selection", entries: selectionOriginals });
+        scheduleAutosave();
+      } else if (selectionMarquee) {
+        const area = selectionMarquee;
+        selectedStrokeIds = new Set(strokes.filter(stroke => {
+          const bounds = getStrokeBounds(stroke);
+          return bounds && bounds.minX >= area.minX && bounds.maxX <= area.maxX &&
+            bounds.minY >= area.minY && bounds.maxY <= area.maxY;
+        }).map(stroke => stroke.id));
+      } else if (!selectionOriginals.length) {
+        const hit = findStrokeAt(world);
+        selectedStrokeIds = new Set(hit ? [hit.stroke.id] : []);
+      }
+
+      resetSelectionGesture();
+      canvas.classList.toggle("selection-move", Boolean(insideSelection(world)));
       updateUndoButton();
       markLayerDirty();
       requestRedraw();
     }
 
-    function continueSelection(world, pointerId) {
-      if (selectionPointerId !== pointerId || !selectedStrokeId || !selectionOriginalStroke || !selectionStartWorld) return;
+    function resetSelectionGesture() {
+      selectionPointerId = null;
+      selectionStartWorld = null;
+      selectionOriginals = [];
+      selectionMarquee = null;
+      selectionMoved = false;
+      canvas.classList.remove("selection-move");
+    }
 
-      const deltaX = world.x - selectionStartWorld.x;
-      const deltaY = world.y - selectionStartWorld.y;
-      const moved = Math.hypot(deltaX, deltaY) >= MIN_POINT_DISTANCE / viewport.zoom;
-      if (!moved && !selectionMoved) return;
-
-      const movedStroke = cloneStroke(selectionOriginalStroke);
-      translateStroke(movedStroke, deltaX, deltaY);
-
-      if (replaceStrokeById(selectedStrokeId, movedStroke)) {
-        selectionMoved = true;
+    function cancelSelection() {
+      if (selectionMoved) {
+        for (const { index, stroke } of selectionOriginals) strokes[index] = stroke;
         markLayerDirty();
         requestRedraw();
       }
-    }
-
-    function endSelection(event) {
-      if (selectionPointerId !== event.pointerId) return;
-
-      const finalStroke = selectedStrokeId ? findStrokeById(selectedStrokeId) : null;
-      if (selectionMoved && selectionOriginalStroke && finalStroke) {
-        pushUndoAction({
-          type: "move",
-          strokeId: selectedStrokeId,
-          before: selectionOriginalStroke,
-          after: cloneStroke(finalStroke)
-        });
-        scheduleAutosave();
-      }
-
-      selectionPointerId = null;
-      selectionStartWorld = null;
-      selectionOriginalStroke = null;
-      selectionMoved = false;
+      resetSelectionGesture();
     }
 
     function pushUndoAction(action) {
@@ -2179,7 +2210,7 @@
 
     function updateUndoButton() {
       undoBtn.disabled = undoStack.length === 0;
-      deleteSelectedBtn.disabled = !selectedStrokeId;
+      deleteSelectedBtn.disabled = selectedStrokeIds.size === 0;
     }
 
     function findStrokeById(id) {
@@ -2238,7 +2269,7 @@
       }
 
       const points = [];
-      if (stroke.points) points.push(...stroke.points);
+      if (stroke.points) for (const point of stroke.points) points.push(point);
       if (stroke.start) points.push(stroke.start);
       if (stroke.end) points.push(stroke.end);
       if (points.length === 0) return null;
@@ -2304,6 +2335,7 @@
     }
 
     function undoLastAction() {
+      if (selectionPointerId !== null) cancelSelection();
       const action = undoStack.pop();
       if (!action) {
         showStatus("沒有可以返回的動作。");
@@ -2313,19 +2345,23 @@
 
       if (action.type === "add") {
         removeStrokeById(action.stroke.id);
-        if (selectedStrokeId === action.stroke.id) {
-          selectedStrokeId = null;
-        }
+        selectedStrokeIds.delete(action.stroke.id);
       } else if (action.type === "delete") {
         const insertAt = clamp(action.index, 0, strokes.length);
         strokes.splice(insertAt, 0, action.stroke);
-        selectedStrokeId = action.stroke.id;
+        selectedStrokeIds = new Set([action.stroke.id]);
+      } else if (action.type === "move-selection") {
+        for (const { index, stroke } of action.entries) strokes[index] = stroke;
+        selectedStrokeIds = new Set(action.entries.map(({ stroke }) => stroke.id));
+      } else if (action.type === "delete-selection") {
+        for (const { index, stroke } of action.entries) strokes.splice(index, 0, stroke);
+        selectedStrokeIds = new Set(action.entries.map(({ stroke }) => stroke.id));
       } else if (action.type === "move" || action.type === "update") {
         replaceStrokeById(action.strokeId, cloneStroke(action.before));
-        selectedStrokeId = action.strokeId;
+        selectedStrokeIds = new Set([action.strokeId]);
       } else if (action.type === "clear") {
         strokes = action.strokes.map(cloneStroke);
-        selectedStrokeId = null;
+        selectedStrokeIds.clear();
       }
 
       redoStack.push(action);
@@ -2343,20 +2379,23 @@
     }
 
     function deleteSelectedStroke() {
-      if (!selectedStrokeId) {
+      if (selectionPointerId !== null) cancelSelection();
+      const entries = strokes.flatMap((stroke, index) =>
+        selectedStrokeIds.has(stroke.id) ? [{ index, stroke }] : []
+      );
+      if (!entries.length) {
         showStatus("尚未選取任何物件。");
         return;
       }
 
-      const index = findStrokeIndexById(selectedStrokeId);
-      if (index < 0) {
-        selectedStrokeId = null;
-        updateUndoButton();
-        requestRedraw();
-        return;
-      }
-
-      deleteStrokeAtIndex(index, "已刪除所選物件。");
+      confirmStickyEdit();
+      strokes = strokes.filter(stroke => !selectedStrokeIds.has(stroke.id));
+      selectedStrokeIds.clear();
+      pushUndoAction({ type: "delete-selection", entries });
+      markLayerDirty();
+      requestRedraw();
+      scheduleAutosave();
+      showStatus("已刪除所選物件。");
     }
 
     function deleteStrokeAtIndex(index, message) {
@@ -2376,7 +2415,7 @@
         stroke: removed,
         index
       });
-      selectedStrokeId = null;
+      selectedStrokeIds.clear();
       cancelDrawing();
       markLayerDirty();
       requestRedraw();
@@ -2399,10 +2438,7 @@
       if (!hit || erasedStrokeIds.has(hit.stroke.id)) return false;
 
       strokes.splice(hit.index, 1);
-      if (selectedStrokeId === hit.stroke.id) {
-        selectedStrokeId = null;
-        updateUndoButton();
-      }
+      if (selectedStrokeIds.delete(hit.stroke.id)) updateUndoButton();
       if (editingStickyId === hit.stroke.id) {
         editingStickyId = null;
         editingStickyOriginal = null;
@@ -2785,7 +2821,13 @@
     });
 
     canvas.addEventListener("pointermove", (event) => {
-      if (!activePointers.has(event.pointerId)) return;
+      if (!activePointers.has(event.pointerId)) {
+        if (activeTool === "select") {
+          const point = getCanvasPoint(event);
+          canvas.classList.toggle("selection-move", Boolean(insideSelection(screenToWorld(point.x, point.y))));
+        }
+        return;
+      }
       event.preventDefault();
       updateActivePointer(event);
 
@@ -2824,7 +2866,7 @@
     canvas.addEventListener("pointerup", finishPointer);
     canvas.addEventListener("pointercancel", finishPointer);
     canvas.addEventListener("pointerleave", (event) => {
-      if (event.pointerType === "mouse" && event.buttons !== 0) {
+      if (event.pointerType === "mouse" && event.buttons !== 0 && !canvas.hasPointerCapture(event.pointerId)) {
         finishPointer(event);
       }
     });
@@ -2881,6 +2923,7 @@
 
     clearBtn.addEventListener("click", () => {
       if (confirm("確定要清除整個白板嗎？")) {
+        if (selectionPointerId !== null) cancelSelection();
         if (strokes.length > 0) {
           pushUndoAction({
             type: "clear",
@@ -2888,7 +2931,7 @@
           });
         }
         strokes = [];
-        selectedStrokeId = null;
+        selectedStrokeIds.clear();
         editingStickyId = null;
         editingStickyOriginal = null;
         stickyEditor.value = "";
@@ -3121,6 +3164,7 @@
     }
 
     function importJSON(data) {
+      if (selectionPointerId !== null) cancelSelection();
       if (!data || !Array.isArray(data.strokes)) {
         alert("匯入失敗：JSON 格式不符合白板資料格式。");
         return;
@@ -3129,7 +3173,7 @@
       strokes = data.strokes.filter((stroke) => stroke.type !== "sticky").filter(isValidStroke).map(cloneStroke);
       undoStack = [];
       redoStack = [];
-      selectedStrokeId = null;
+      selectedStrokeIds.clear();
       editingStickyId = null;
       editingStickyOriginal = null;
       stickyEditor.value = "";
