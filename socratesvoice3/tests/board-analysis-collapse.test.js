@@ -5,31 +5,28 @@ import vm from 'node:vm'
 
 const html = readFileSync(new URL('../board.html', import.meta.url), 'utf8')
 
-test('analysis panel closes after two seconds, resetting the timer when shown again', () => {
-  const first = html.indexOf('function hideAnalysisPanel()')
-  const last = html.indexOf('function setAnalysisResult(', first)
-  assert.ok(first >= 0 && last > first)
-  const timers = new Map()
-  let nextId = 0
-  const panel = { hidden: true }
+test('analysis stays open until the user switches panels, without cancelling the request', () => {
+  const start = html.indexOf('function setSidebarOpen(')
+  const end = html.indexOf('function setParentConnection(', start)
+  assert.ok(start >= 0 && end > start)
+  const historyPanel = {}, analysisPanel = {}, searchPanel = {}
   const context = vm.createContext({
-    analysisPanel: panel, analysisHideTimer: 0, analysisPending: true,
-    setTimeout(callback, delay) { const id = ++nextId; timers.set(id, { callback, delay }); return id },
-    clearTimeout(id) { timers.delete(id) },
+    sidebarPanels: new Map([[historyPanel, '字幕與 AI 對話'], [analysisPanel, 'AI 白板分析'], [searchPanel, '網路搜尋']]),
+    historyPanel, sidebar: {}, sidebarTitle: {}, workspace: { dataset: {} },
+    historyBtn: { setAttribute() {} }, showCaptionsBtn: {}, showAnalysisBtn: {},
+    analysisPanel, currentPanel: historyPanel, restoreHistoryScroll() {}, historyList: { focus() {} },
+    analysisPending: true,
+    setTimeout() { assert.fail('Drawer must stay open until the user changes panels') },
   })
-  vm.runInContext(html.slice(first, last), context)
-  context.showAnalysisPanelTemporarily()
-  assert.equal(panel.hidden, false)
-  assert.equal(timers.size, 1)
-  assert.equal(timers.get(1).delay, 2000)
-  context.showAnalysisPanelTemporarily()
-  assert.equal(timers.has(1), false)
-  assert.equal(timers.get(2).delay, 2000)
-  timers.get(2).callback()
-  assert.equal(panel.hidden, true)
+  vm.runInContext(html.slice(start, end), context)
+  context.showSidebarPanel(analysisPanel)
+  assert.equal(analysisPanel.hidden, false)
+  assert.equal(historyPanel.hidden, true)
+  context.showSidebarPanel(searchPanel)
+  assert.equal(analysisPanel.hidden, true)
+  assert.equal(searchPanel.hidden, false)
+  context.closeSidebarPanel()
+  assert.equal(historyPanel.hidden, false)
+  assert.equal(searchPanel.hidden, true)
   assert.equal(context.analysisPending, true)
-  context.showAnalysisPanelTemporarily()
-  context.hideAnalysisPanel()
-  assert.equal(panel.hidden, true)
-  assert.equal(timers.size, 0)
 })

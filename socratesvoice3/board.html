@@ -2,878 +2,322 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
-  <meta name="description" content="Socrates Voice AI 互動白板，可將目前白板畫面送給 Gemma 分析">
-  <title>Socrates Voice AI｜互動白板</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="長庚大學 AI 互動導師的白板與語音教學工作台">
+  <title>長庚大學｜互動白板</title>
+  <link rel="stylesheet" href="./css/app.css">
   <style>
-    :root {
-      color-scheme: light;
-      --panel: rgba(255, 255, 255, 0.94);
-      --panel-border: rgba(38, 56, 79, 0.16);
-      --ink: #172033;
-      --muted: #627089;
-      --accent: #0f8b8d;
-      --accent-soft: rgba(15, 139, 141, 0.12);
-      --danger: #b42318;
-      --shadow: 0 10px 30px rgba(33, 44, 62, 0.14);
+    #app { --ink:#1b2722; --panel-border:var(--border); --accent:var(--green); height:100dvh; display:grid; grid-template-rows:auto auto minmax(0,1fr); gap:10px; padding:12px; }
+    button, summary { -webkit-tap-highlight-color:transparent; }
+    #app button, .more summary { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:36px; padding:6px 10px; border:1px solid var(--border); border-radius:10px; background:white; color:var(--ink); font-weight:650; white-space:nowrap; }
+    #app button:not(:disabled):hover, .more summary:hover { background:var(--mint); border-color:#a4c3b2; }
+    #app button.active, #app button[aria-pressed="true"], #app .secondary { background:var(--mint); color:var(--green); border-color:#bdd4c7; }
+    #app button.primary { background:var(--green); color:white; border-color:var(--green); }
+    #app button.primary:not(:disabled):hover { background:var(--green-hover); }
+    #app button.danger { color:var(--danger); background:#fff6f4; border-color:#ecd0ca; }
+    #app button.danger:not(:disabled):hover { background:#fbe9e5; border-color:#dcada4; }
+    #app button.icon-button { padding:6px; min-width:36px; }
+    .icon { width:17px; height:17px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+    .board-topbar, .draw-tools, .drawing-area, .sidebar { background:var(--panel); border:1px solid var(--border); border-radius:16px; min-width:0; }
+    .board-topbar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; box-shadow:var(--shadow); }
+    .board-brand, .top-actions, .mode-switch, .panel-heading, .history-heading, .question-layer-heading, .question-layer-nav, .tool-group { display:flex; align-items:center; gap:6px; }
+    .board-brand { flex-wrap:wrap; }
+    .board-brand h1 { margin:0; font-size:1rem; line-height:1.2; white-space:nowrap; }
+    .connection { display:inline-flex; align-items:center; gap:5px; padding:4px 7px; border-radius:999px; background:var(--cream); color:var(--gold); font-size:.73rem; white-space:nowrap; font-weight:700; }
+    .connection[data-connected="true"] { background:var(--mint); color:var(--green); }
+    .connection::before, #voiceStatus::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; flex:none; }
+    .mode-switch { padding:3px; border:1px solid var(--border); border-radius:999px; background:#f7faf7; flex:none; gap:2px; }
+    #app .mode-switch button { background:transparent; border-color:transparent; border-radius:999px; font-size:.82rem; min-height:30px; padding:4px 8px; }
+    #app .mode-switch button[aria-pressed="true"] { background:var(--mint); color:var(--green); }
+    .top-actions { flex-wrap:wrap; justify-content:flex-end; }
+    .top-actions button, .more summary { font-size:.82rem; }
+    .more { position:relative; }
+    .more summary { cursor:pointer; list-style:none; }
+    .more summary::-webkit-details-marker { display:none; }
+    .more-items { position:absolute; right:0; top:calc(100% + 6px); z-index:10; min-width:max-content; display:grid; gap:5px; padding:7px; border:1px solid var(--border); background:white; box-shadow:var(--shadow); border-radius:12px; }
+    #app .more-items button { justify-content:flex-start; }
+    #clearConversationBtn { margin-top:4px; }
+    .connection-note { grid-row:2; padding:6px 11px; border-radius:10px; background:var(--cream); color:var(--gold); font-size:.83rem; }
+    .connection-note a { margin-inline-start:6px; font-weight:700; }
+    .workspace { --sidebar-width:clamp(340px,27vw,380px); grid-row:3; display:grid; grid-template: minmax(0,1fr) / auto minmax(0,1fr) var(--sidebar-width); min-height:0; gap:10px; }
+    .workspace[data-sidebar-open="false"] { grid-template-columns:auto minmax(0,1fr); }
+    .draw-tools { display:flex; flex-direction:column; align-items:center; gap:8px; padding:6px; overflow:auto; }
+    .draw-tools .tool-group { flex-direction:column; gap:4px; }
+    .draw-tools .tool-group + .tool-group { border-top:1px solid var(--border); padding-top:8px; }
+    #app button.color-swatch { padding:0; min-height:24px; width:24px; border:3px solid white; border-radius:50%; background:var(--swatch-color); box-shadow:0 0 0 1px var(--border); }
+    #app button.color-swatch.active { box-shadow:0 0 0 2px var(--green); }
+    .pen-width { display:grid; gap:3px; text-align:center; color:var(--muted); font-size:.7rem; }
+    #penWidth { width:100%; padding:3px 1px; }
+    .drawing-area { position:relative; min-height:0; overflow:hidden; display:grid; grid-template-rows:minmax(0,1fr) auto; background:#fff; }
+    .canvas-frame { position:relative; min-height:0; overflow:hidden; }
+    #board { position:absolute; inset:0; display:block; width:100%; height:100%; touch-action:none; cursor:crosshair; }
+    #board[data-tool="select"], #board.panning { cursor:grab; }
+    #board.dragging-pan { cursor:grabbing; }
+    .canvas-guide { position:absolute; inset:0; display:grid; place-content:center; padding:24px; text-align:center; pointer-events:none; color:#66796e; }
+    .canvas-guide strong { font-size:1.05rem; color:#496354; }
+    .canvas-guide span { font-size:.83rem; margin-top:5px; }
+    #stickyEditor { position:absolute; z-index:2; display:none; resize:none; }
+    #voiceControls { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:7px; justify-self:center; position:relative; margin:5px 8px 8px; padding:6px; border:1px solid var(--border); border-radius:20px; background:white; box-shadow:var(--shadow); }
+    #voiceStatus { display:inline-flex; align-items:center; gap:6px; padding-inline:4px; font-size:.8rem; color:var(--muted); font-weight:700; }
+    #voiceStatus[data-state="listening"], #voiceStatus[data-state="speaking"] { color:var(--green); }
+    #voiceStatus[data-state="thinking"], #voiceStatus[data-state="analyzing"] { color:var(--gold); }
+    #voiceStatus[data-state="error"] { color:var(--danger); }
+    .interrupt-mode { display:inline-flex; align-items:center; gap:4px; font-size:.8rem; white-space:nowrap; }
+    #status { position:absolute; bottom:12px; left:50%; transform:translateX(-50%); z-index:4; max-width:calc(100% - 16px); width:max-content; padding:7px 12px; color:white; background:#233b30; border-radius:10px; font-size:.83rem; opacity:0; pointer-events:none; }
+    #status.visible { opacity:1; }
+    .sidebar { display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:0; overflow:hidden; }
+    .sidebar-head { display:flex; justify-content:space-between; align-items:center; gap:6px; padding:8px 10px; border-bottom:1px solid var(--border); }
+    .sidebar-head-actions { display:flex; gap:4px; }
+    .sidebar-head h2 { margin:0; font-size:1rem; }
+    .sidebar-content { min-height:0; display:grid; }
+    .sidebar-content > section { min-height:0; min-width:0; padding:12px; overflow:auto; overflow-wrap:anywhere; }
+    #historyPanel { display:flex; flex-direction:column; padding:0; overflow:hidden; }
+    .question-slot { padding:10px 10px 0; max-height:44%; overflow:auto; }
+    .history-heading { justify-content:space-between; padding:8px 10px; }
+    .history-list { flex:1; min-height:0; overflow:auto; padding:0 10px 10px; }
+    .history-message { margin:0 0 8px; padding:8px 10px; background:white; border:1px solid var(--border); border-radius:13px; }
+    .history-message.user { margin-left:16px; background:var(--mint); border-color:#c6dbcd; }
+    .history-message.assistant { margin-right:16px; }
+    .history-role, .history-empty, .question-empty, .panel-heading small { color:var(--muted); font-size:.82rem; }
+    .history-message p { margin:4px 0; white-space:pre-wrap; }
+    #app .history-replay { margin-top:4px; font-size:.78rem; min-height:30px; }
+    #questionLayer { padding:8px; border:1px solid #ecdabc; border-radius:12px; background:var(--cream); }
+    .question-empty { margin:0; }
+    .question-layer-heading { justify-content:space-between; flex-wrap:wrap; }
+    .question-layer-label, .question-layer-option-label { color:var(--gold); font-weight:700; }
+    #app .question-layer-nav button { min-height:29px; padding:3px 6px; font-size:.73rem; }
+    #questionLayerText, .question-layer-summary, .question-layer-items, #questionLayerOptions { margin:6px 0 0; white-space:pre-wrap; }
+    #questionLayerText { font-weight:650; }
+    .question-layer-items, #questionLayerOptions { padding-inline-start:20px; }
+    .question-layer-option-label { margin-inline-end:5px; }
+    .live-caption { display:grid; gap:2px; padding:8px 10px; background:#f3f8f4; border-top:1px solid var(--border); font-size:.82rem; overflow-wrap:anywhere; max-height:100px; overflow:auto; }
+    .live-caption strong { color:var(--green); }
+    .live-caption span { color:var(--muted); }
+    .panel-heading { justify-content:space-between; align-items:flex-start; margin-bottom:8px; }
+    .panel-heading small { display:block; margin-top:3px; }
+    .panel-heading strong { font-size:1rem; }
+    #app textarea, #app select { border:1px solid var(--border); border-radius:8px; color:var(--ink); background:white; }
+    .sidebar textarea { display:block; width:100%; padding:7px; resize:vertical; }
+    .analysis-prompt-label { display:block; margin-bottom:4px; font-size:.83rem; font-weight:650; }
+    .analysis-result, .search-status, .lesson-status, .teacher-guide-preview, .search-hint { padding:8px; border-radius:8px; background:#f3f8f4; color:var(--muted); white-space:pre-wrap; }
+    .pending, .search-hint { background:var(--cream); color:var(--gold); }
+    .error { background:#fff3f1; color:var(--danger); }
+    .search-actions, .lesson-actions, .teacher-guide-actions { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+    .search-items, .lesson-files, .lesson-topics, .lesson-evaluation, .teacher-guide-options { display:grid; gap:6px; margin-top:8px; }
+    .search-card, .lesson-file, .lesson-topic, .lesson-evaluation-item, .teacher-guide-option { padding:8px; border:1px solid var(--border); border-radius:8px; }
+    #app .search-item { display:grid; width:100%; white-space:normal; text-align:left; justify-content:stretch; }
+    .search-item-summary, .search-item-points { margin:4px 0; }
+    .search-item-meta, .search-item-link, .lesson-file small, .lesson-topic small, .lesson-evaluation-item small, .lesson-empty { color:var(--muted); font-size:.82rem; }
+    .lesson-file small, .lesson-topic small, .lesson-evaluation-item small { display:block; }
+    .lesson-file-input { width:100%; }
+    .lesson-section-title { font-size:.9rem; margin-bottom:4px; }
+    .teacher-guide-option { display:flex; align-items:flex-start; gap:6px; }
+    #teacherGuideCustom { margin-top:8px; }
+    @media (max-width: 1024px) {
+      .board-topbar { gap:6px; }
+      .top-actions, .board-brand { gap:4px; }
+      .workspace { gap:7px; }
+    }
+    @media (max-width: 768px) {
+      #app { padding:6px; gap:6px; }
+      .board-topbar { flex-wrap:wrap; padding:6px; }
+      .board-brand { flex:1; }
+      .top-actions { width:100%; justify-content:space-between; gap:3px; }
+      #app .top-actions button, .more summary { min-height:32px; padding:4px 5px; font-size:.75rem; }
+      #app .mode-switch button { font-size:.73rem; padding:3px 5px; }
+      .workspace, .workspace[data-sidebar-open="false"] { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto auto; gap:5px; }
+      .drawing-area { grid-row:1; }
+      .draw-tools { grid-row:2; flex-direction:row; justify-content:safe center; padding:3px; gap:5px; }
+      .draw-tools .tool-group { flex-direction:row; gap:3px; flex:none; }
+      .draw-tools .tool-group + .tool-group { border-top:0; border-left:1px solid var(--border); padding:0 0 0 5px; }
+      #app .draw-tools .icon-button { width:29px; min-width:29px; min-height:33px; padding:4px; }
+      #app .draw-tools .color-swatch { width:19px; min-height:19px; }
+      .pen-width { font-size:.65rem; }
+      .sidebar { grid-row:3; height:min(36dvh, 310px); border-radius:14px; }
+      #voiceControls { gap:4px; padding:4px; margin:3px 3px 5px; }
+      #app #voiceControls button { font-size:.76rem; padding:4px 6px; min-height:34px; }
+      .interrupt-mode, #voiceStatus { font-size:.73rem; }
     }
 
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-    }
-
-    html,
-    body {
-      width: 100%;
-      height: 100%;
-      margin: 0;
-      overflow: hidden;
-      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      color: var(--ink);
-      background: #f7f9fb;
-    }
-
-    body {
-      position: fixed;
-      inset: 0;
-      overscroll-behavior: none;
-      -webkit-touch-callout: none;
-      -webkit-user-select: none;
-      user-select: none;
-    }
-
-    #app {
-      position: fixed;
-      inset: 0;
-      min-width: 320px;
-      min-height: 320px;
-      -webkit-touch-callout: none;
-      -webkit-user-select: none;
-      user-select: none;
-    }
-
-    #board {
-      display: block;
-      width: 100vw;
-      height: 100vh;
-      background: #fff;
-      touch-action: none;
-      -webkit-touch-callout: none;
-      -webkit-user-select: none;
-      user-select: none;
-      cursor: crosshair;
-    }
-
-    #board.panning {
-      cursor: grab;
-    }
-
-    #board.dragging-pan {
-      cursor: grabbing;
-    }
-
-    #toolbar {
-      position: fixed;
-      top: max(12px, env(safe-area-inset-top));
-      left: max(12px, env(safe-area-inset-left));
-      right: max(12px, env(safe-area-inset-right));
-      z-index: 10;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      min-height: 54px;
-      padding: 8px;
-      border: 1px solid var(--panel-border);
-      border-radius: 8px;
-      background: var(--panel);
-      box-shadow: var(--shadow);
-      backdrop-filter: blur(16px);
-      overflow-x: auto;
-      scrollbar-width: thin;
-    }
-
-    .tool-group {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      flex: 0 0 auto;
-      padding-right: 8px;
-      border-right: 1px solid rgba(38, 56, 79, 0.12);
-    }
-
-    .tool-group:last-child {
-      border-right: 0;
-      padding-right: 0;
-    }
-
-    .whiteboard-tools,
-    .whiteboard-drawing-tools {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex: 0 0 auto;
-    }
-
-    .whiteboard-tools[hidden],
-    .whiteboard-drawing-tools[hidden] {
-      display: none !important;
-    }
-
-    button,
-    input {
-      font: inherit;
-    }
-
-    button {
-      appearance: none;
-      border: 1px solid rgba(38, 56, 79, 0.14);
-      border-radius: 7px;
-      min-width: 38px;
-      height: 38px;
-      padding: 0 10px;
-      color: var(--ink);
-      background: #fff;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      white-space: nowrap;
-      transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
-    }
-
-    button:hover {
-      background: #f2f7f8;
-      border-color: rgba(15, 139, 141, 0.3);
-    }
-
-    button:active {
-      transform: translateY(1px);
-    }
-
-    button:disabled {
-      color: #9aa5b4;
-      background: #f3f6f8;
-      cursor: not-allowed;
-      opacity: 0.68;
-      transform: none;
-    }
-
-    button.active {
-      color: var(--accent);
-      border-color: rgba(15, 139, 141, 0.42);
-      background: var(--accent-soft);
-    }
-
-    button.danger {
-      color: var(--danger);
-    }
-
-    .icon-button {
-      width: 38px;
-      padding: 0;
-      font-size: 18px;
-      line-height: 1;
-    }
-
-    .swatch-row {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      height: 38px;
-      padding: 0 6px;
-      border: 1px solid rgba(38, 56, 79, 0.14);
-      border-radius: 7px;
-      background: #fff;
-    }
-
-    .color-swatch {
-      width: 24px;
-      min-width: 24px;
-      height: 24px;
-      padding: 0;
-      border: 2px solid transparent;
-      border-radius: 50%;
-      background: var(--swatch-color);
-      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
-    }
-
-    .color-swatch.active {
-      border-color: var(--accent);
-      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18), 0 0 0 2px rgba(15, 139, 141, 0.18);
-    }
-
-    #status {
-      position: fixed;
-      left: 50%;
-      bottom: max(16px, env(safe-area-inset-bottom));
-      z-index: 11;
-      max-width: min(560px, calc(100vw - 24px));
-      padding: 10px 14px;
-      border-radius: 8px;
-      background: rgba(23, 32, 51, 0.9);
-      color: #fff;
-      box-shadow: var(--shadow);
-      opacity: 0;
-      pointer-events: none;
-      transform: translate(-50%, 12px);
-      transition: opacity 180ms ease, transform 180ms ease;
-    }
-
-    #status.visible {
-      opacity: 1;
-      transform: translate(-50%, 0);
-    }
-
-    #stickyEditor {
-      position: fixed;
-      z-index: 9;
-      display: none;
-      min-width: 56px;
-      min-height: 44px;
-      padding: 8px;
-      border: 0;
-      border-radius: 6px;
-      outline: 2px solid rgba(15, 139, 141, 0.42);
-      background: rgba(255, 255, 255, 0.24);
-      color: #172033;
-      font: 15px/1.35 ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-      resize: none;
-      box-shadow: inset 0 0 0 1px rgba(23, 32, 51, 0.08);
-    }
-
-    .analyze-button {
-      color: #fff;
-      border-color: #0f8b8d;
-      background: #0f8b8d;
-      font-weight: 700;
-    }
-
-    .analyze-button:hover {
-      color: #fff;
-      background: #0b7072;
-      border-color: #0b7072;
-    }
-
-    .analysis-panel {
-      position: fixed;
-      top: max(78px, calc(env(safe-area-inset-top) + 66px));
-      right: max(14px, env(safe-area-inset-right));
-      z-index: 12;
-      width: min(440px, calc(100vw - 28px));
-      max-height: min(70vh, 620px);
-      overflow: auto;
-      padding: 16px;
-      border: 1px solid rgba(15, 139, 141, 0.3);
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.97);
-      box-shadow: 0 18px 48px rgba(33, 44, 62, 0.24);
-    }
-
-    .analysis-heading {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 12px;
-    }
-
-    .analysis-heading strong {
-      display: block;
-      color: var(--ink);
-      font-size: 1.05rem;
-    }
-
-    .analysis-heading small {
-      display: block;
-      margin-top: 3px;
-      color: var(--muted);
-      font-size: .75rem;
-    }
-
-    .analysis-close {
-      min-width: 32px;
-      width: 32px;
-      height: 32px;
-      padding: 0;
-      font-size: 20px;
-    }
-
-    .analysis-prompt-label {
-      display: block;
-      margin-bottom: 5px;
-      color: var(--muted);
-      font-size: .78rem;
-    }
-
-    #analysisPrompt {
-      display: block;
-      width: 100%;
-      min-height: 58px;
-      padding: 8px 10px;
-      border: 1px solid rgba(38, 56, 79, 0.16);
-      border-radius: 8px;
-      color: var(--ink);
-      background: #fff;
-      font: inherit;
-      resize: vertical;
-    }
-
-    #analysisPrompt:focus {
-      outline: 2px solid rgba(15, 139, 141, 0.24);
-      border-color: var(--accent);
-    }
-
-    .analysis-result {
-      min-height: 92px;
-      margin: 12px 0 0;
-      padding: 11px;
-      border-radius: 8px;
-      color: var(--ink);
-      background: #f3f8f8;
-      line-height: 1.65;
-      white-space: pre-wrap;
-    }
-
-    .analysis-result.pending {
-      color: var(--muted);
-      font-style: italic;
-    }
-
-    .analysis-result.error {
-      color: var(--danger);
-      background: #fff5f3;
-    }
-
-    .history-panel {
-      position: fixed;
-      top: max(78px, calc(env(safe-area-inset-top) + 66px));
-      left: max(14px, env(safe-area-inset-left));
-      z-index: 16;
-      width: min(500px, calc(100vw - 28px));
-      max-height: min(75vh, 680px);
-      display: flex;
-      flex-direction: column;
-      padding: 16px;
-      border: 1px solid rgba(15, 139, 141, 0.35);
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.98);
-      box-shadow: 0 18px 48px rgba(33, 44, 62, 0.26);
-    }
-    .history-panel[hidden] { display: none; }
-    .history-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
-    .history-heading strong { font-size: 1.05rem; }
-    .history-close { min-width: 32px; width: 32px; height: 32px; padding: 0; font-size: 20px; }
-    .history-list { min-height: 50px; overflow-y: auto; display: grid; align-content: start; gap: 9px; user-select: text; -webkit-user-select: text; }
-    .history-empty { color: var(--muted); margin: 8px 0; }
-    .history-message { padding: 10px 12px; border: 1px solid var(--panel-border); border-left: 3px solid #aab8ca; border-radius: 8px; background: #f8fafc; }
-    .history-message.user { border-left-color: #0f8b8d; }
-    .history-message.assistant { border-left-color: #a16207; }
-    .history-role { color: var(--muted); font-size: .8rem; font-weight: 700; }
-    .history-message p { margin: 6px 0 0; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
-    .history-replay { margin-top: 8px; font-size: .85rem; }
-
-    .search-panel {
-      position: fixed;
-      top: max(78px, calc(env(safe-area-inset-top) + 66px));
-      left: max(14px, env(safe-area-inset-left));
-      z-index: 14;
-      width: min(500px, calc(100vw - 28px));
-      max-height: min(78vh, 700px);
-      overflow: auto;
-      padding: 16px;
-      border: 1px solid rgba(15, 139, 141, 0.35);
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.98);
-      box-shadow: 0 18px 48px rgba(33, 44, 62, 0.26);
-    }
-
-    .search-heading {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 12px;
-    }
-
-    .search-heading strong { display: block; color: var(--ink); font-size: 1.05rem; }
-    .search-heading small { display: block; margin-top: 3px; color: var(--muted); font-size: .75rem; }
-    .search-close { min-width: 32px; width: 32px; height: 32px; padding: 0; font-size: 20px; }
-    .search-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
-    #searchPrompt { display: block; width: 100%; min-height: 58px; padding: 8px 10px; border: 1px solid rgba(38, 56, 79, 0.16); border-radius: 8px; color: var(--ink); background: #fff; font: inherit; resize: vertical; }
-    #searchPrompt:focus { outline: 2px solid rgba(15, 139, 141, 0.24); border-color: var(--accent); }
-    .search-status { margin: 12px 0 0; padding: 10px; border-radius: 8px; color: var(--muted); background: #f3f8f8; line-height: 1.5; white-space: pre-wrap; }
-    .search-status.error { color: var(--danger); background: #fff5f3; }
-    .search-items { display: grid; gap: 9px; margin-top: 12px; }
-    .search-item { display: grid; gap: 7px; width: 100%; padding: 12px; border: 1px solid rgba(38, 56, 79, 0.14); border-radius: 10px; color: var(--ink); background: #fbfdfd; text-align: left; cursor: pointer; }
-    .search-item:hover, .search-item:focus { border-color: rgba(15, 139, 141, 0.5); background: #f3fafa; outline: none; }
-    .search-item-title { font-weight: 750; line-height: 1.35; }
-    .search-item-summary { margin: 0; color: #344158; font-size: .86rem; line-height: 1.5; white-space: pre-wrap; }
-    .search-item-meta { display: flex; flex-wrap: wrap; gap: 6px 10px; color: var(--muted); font-size: .74rem; }
-    .search-item-points { margin: 0; padding-left: 18px; color: #344158; font-size: .8rem; line-height: 1.45; }
-    .search-item-source { color: var(--accent); font-size: .75rem; overflow-wrap: anywhere; }
-    .search-item-link { color: var(--accent); font-size: .75rem; overflow-wrap: anywhere; }
-    .search-hint {
-      position: fixed;
-      top: max(74px, calc(env(safe-area-inset-top) + 62px));
-      left: 50%;
-      z-index: 15;
-      max-width: min(560px, calc(100vw - 28px));
-      padding: 10px 16px;
-      border: 1px solid rgba(15, 139, 141, 0.36);
-      border-radius: 999px;
-      color: #fff;
-      background: rgba(15, 139, 141, 0.94);
-      box-shadow: 0 10px 26px rgba(33, 44, 62, 0.22);
-      font-size: .86rem;
-      line-height: 1.35;
-      text-align: center;
-      transform: translateX(-50%);
-      pointer-events: none;
-    }
-
-    .search-hint[hidden] { display: none; }
-
-    .lesson-panel {
-      position: fixed;
-      top: max(78px, calc(env(safe-area-inset-top) + 66px));
-      left: max(14px, env(safe-area-inset-left));
-      z-index: 16;
-      width: min(520px, calc(100vw - 28px));
-      max-height: min(82vh, 760px);
-      overflow: auto;
-      padding: 16px;
-      border: 1px solid rgba(15, 139, 141, 0.36);
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.98);
-      box-shadow: 0 18px 48px rgba(33, 44, 62, 0.28);
-    }
-
-    .lesson-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-    .lesson-heading strong { display: block; color: var(--ink); font-size: 1.05rem; }
-    .lesson-heading small { display: block; margin-top: 3px; color: var(--muted); font-size: .75rem; line-height: 1.4; }
-    .lesson-close { min-width: 32px; width: 32px; height: 32px; padding: 0; font-size: 20px; }
-    .lesson-file-input { display: block; width: 100%; padding: 9px; border: 1px dashed rgba(15, 139, 141, 0.45); border-radius: 8px; background: #f7fbfb; color: var(--ink); }
-    .lesson-status { margin: 10px 0 0; padding: 10px; border-radius: 8px; color: var(--muted); background: #f3f8f8; line-height: 1.45; white-space: pre-wrap; }
-    .lesson-status.error { color: var(--danger); background: #fff5f3; }
-    .lesson-files, .lesson-topics, .lesson-evaluation { display: grid; gap: 8px; margin-top: 12px; }
-    .lesson-file, .lesson-topic, .lesson-evaluation-item { padding: 10px; border: 1px solid rgba(38, 56, 79, 0.14); border-radius: 9px; background: #fbfdfd; }
-    .lesson-file { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: .82rem; }
-    .lesson-file small { display: block; color: var(--muted); }
-    .lesson-file-remove { min-width: 30px; width: 30px; height: 30px; padding: 0; color: var(--danger); }
-    .lesson-section-title { margin: 14px 0 4px; color: var(--ink); font-size: .88rem; font-weight: 800; }
-    .lesson-topic strong, .lesson-evaluation-item strong { display: block; line-height: 1.35; }
-    .lesson-topic small, .lesson-evaluation-item small { display: block; margin-top: 4px; color: var(--muted); line-height: 1.45; white-space: pre-wrap; }
-    .lesson-topic[data-status="asked"] { border-color: rgba(15, 139, 141, 0.55); background: #f1fbfa; }
-    .lesson-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
-    .lesson-actions button { flex: 1 1 140px; }
-    .lesson-actions .danger { border-color: rgba(180, 35, 24, 0.28); }
-    .lesson-empty { margin: 8px 0 0; color: var(--muted); font-size: .82rem; }
-
-    .teacher-guide-panel {
-      position: fixed;
-      top: max(78px, calc(env(safe-area-inset-top) + 66px));
-      right: max(14px, env(safe-area-inset-right));
-      z-index: 17;
-      width: min(480px, calc(100vw - 28px));
-      max-height: min(78vh, 700px);
-      overflow: auto;
-      padding: 16px;
-      border: 1px solid rgba(126, 34, 150, 0.28);
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.98);
-      box-shadow: 0 18px 48px rgba(33, 44, 62, 0.28);
-    }
-
-    .teacher-guide-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
-    .teacher-guide-heading strong { display: block; color: var(--ink); font-size: 1.05rem; }
-    .teacher-guide-heading small { display: block; margin-top: 3px; color: var(--muted); font-size: .75rem; line-height: 1.4; }
-    .teacher-guide-close { min-width: 32px; width: 32px; height: 32px; padding: 0; font-size: 20px; }
-    .teacher-guide-options { display: grid; gap: 8px; margin-top: 12px; }
-    .teacher-guide-option { display: flex; align-items: flex-start; gap: 8px; padding: 9px 10px; border: 1px solid rgba(38, 56, 79, 0.14); border-radius: 8px; background: #fbfdfd; color: var(--ink); line-height: 1.45; }
-    .teacher-guide-option input { margin-top: 3px; accent-color: #7e22ce; }
-    #teacherGuideCustom { display: block; width: 100%; min-height: 80px; margin-top: 12px; padding: 8px 10px; border: 1px solid rgba(38, 56, 79, 0.16); border-radius: 8px; color: var(--ink); background: #fff; font: inherit; resize: vertical; }
-    #teacherGuideCustom:focus { outline: 2px solid rgba(126, 34, 150, 0.2); border-color: #7e22ce; }
-    .teacher-guide-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
-    .teacher-guide-preview { margin: 12px 0 0; padding: 10px; border-radius: 8px; color: #4c1d95; background: #faf5ff; font-size: .8rem; line-height: 1.5; white-space: pre-wrap; }
-
-    #voiceControls {
-      position: fixed;
-      right: max(18px, env(safe-area-inset-right));
-      bottom: max(18px, env(safe-area-inset-bottom));
-      z-index: 18;
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding: 8px;
-      border: 1px solid rgba(38, 56, 79, 0.16);
-      border-radius: 12px;
-      background: rgba(255, 255, 255, 0.95);
-      box-shadow: 0 12px 32px rgba(33, 44, 62, 0.2);
-      backdrop-filter: blur(14px);
-    }
-
-    #voiceControls button { min-width: 132px; font-weight: 700; }
-    #voiceStatus { min-width: 4em; color: #334155; font-size: .9rem; font-weight: 700; }
-    #voiceStatus[data-state="listening"] { color: #047857; }
-    #voiceStatus[data-state="thinking"], #voiceStatus[data-state="analyzing"] { color: #a16207; }
-    #voiceStatus[data-state="speaking"] { color: #1d4ed8; }
-    .interrupt-mode { display: inline-flex; align-items: center; gap: 5px; color: #334155; font-size: .9rem; font-weight: 600; white-space: nowrap; }
-    .interrupt-mode input { width: 16px; height: 16px; accent-color: #0f8b8d; }
-    #voiceToggleButton { color: #fff; border-color: #0f8b8d; background: #0f8b8d; }
-    #voiceToggleButton:hover { color: #fff; border-color: #0b7072; background: #0b7072; }
-    #voiceToggleButton[aria-pressed="true"] { color: #fff; border-color: #b42318; background: #b42318; }
-
-    #questionLayer {
-      position: fixed;
-      top: max(78px, calc(env(safe-area-inset-top) + 66px));
-      left: 50%;
-      z-index: 13;
-      width: min(680px, calc(100vw - 28px));
-      padding: 18px 22px 20px;
-      border: 2px solid rgba(15, 139, 141, 0.5);
-      border-radius: 16px;
-      background: rgba(255, 255, 255, 0.96);
-      box-shadow: 0 20px 60px rgba(33, 44, 62, 0.28);
-      color: var(--ink);
-      transform: translateX(-50%);
-      pointer-events: auto;
-    }
-
-    #questionLayer[hidden] {
-      display: none;
-    }
-
-    .question-layer-label {
-      display: block;
-      margin-bottom: 7px;
-      color: var(--accent);
-      font-size: .76rem;
-      font-weight: 800;
-      letter-spacing: .08em;
-      text-transform: uppercase;
-    }
-
-    .question-layer-heading {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 7px;
-    }
-
-    .question-layer-heading .question-layer-label {
-      margin-bottom: 0;
-    }
-
-    .question-layer-nav { display: flex; align-items: center; gap: 6px; }
-    .question-layer-nav button { min-width: 70px; height: 32px; padding: 0 8px; font-size: .78rem; }
-
-    .question-layer-close {
-      min-width: 32px;
-      width: 32px;
-      height: 32px;
-      padding: 0;
-      color: var(--muted);
-      font-size: 20px;
-    }
-
-    #questionLayerText {
-      margin: 0;
-      font-size: clamp(1.05rem, 2.2vw, 1.45rem);
-      font-weight: 700;
-      line-height: 1.55;
-      white-space: pre-wrap;
-    }
-
-    .question-layer-summary {
-      margin: 12px 0 0;
-      padding: 10px 12px;
-      border-left: 4px solid rgba(15, 139, 141, 0.55);
-      border-radius: 6px;
-      color: #344158;
-      background: #f3f8f8;
-      line-height: 1.55;
-      white-space: pre-wrap;
-    }
-
-    .question-layer-items {
-      display: grid;
-      gap: 7px;
-      margin: 12px 0 0;
-      padding: 0 0 0 24px;
-      color: var(--ink);
-      line-height: 1.5;
-    }
-
-    .question-layer-items[hidden] {
-      display: none;
-    }
-
-    #questionLayerOptions {
-      display: grid;
-      gap: 8px;
-      margin: 14px 0 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    #questionLayerOptions[hidden] {
-      display: none;
-    }
-
-    .question-layer-option {
-      display: grid;
-      grid-template-columns: 30px 1fr;
-      gap: 8px;
-      align-items: start;
-      padding: 9px 11px;
-      border: 1px solid rgba(15, 139, 141, 0.22);
-      border-radius: 10px;
-      background: rgba(236, 249, 248, 0.8);
-      font-size: clamp(.95rem, 1.8vw, 1.08rem);
-      line-height: 1.45;
-    }
-
-    .question-layer-option-label {
-      color: var(--accent);
-      font-weight: 800;
-    }
-
-    @media (max-width: 720px) {
-      #toolbar {
-        top: auto;
-        bottom: max(10px, env(safe-area-inset-bottom));
-        left: max(10px, env(safe-area-inset-left));
-        right: max(10px, env(safe-area-inset-right));
-        min-height: 58px;
-      }
-
-      .width-control input {
-        width: 92px;
-      }
-
-      #status {
-        bottom: calc(max(10px, env(safe-area-inset-bottom)) + 72px);
-      }
-
-      .analysis-panel {
-        top: max(10px, env(safe-area-inset-top));
-        right: max(10px, env(safe-area-inset-right));
-        left: max(10px, env(safe-area-inset-left));
-        width: auto;
-        max-height: 58vh;
-      }
-
-      .history-panel {
-        top: max(10px, env(safe-area-inset-top));
-        right: max(10px, env(safe-area-inset-right));
-        left: max(10px, env(safe-area-inset-left));
-        width: auto;
-        max-height: 70vh;
-      }
-
-      .search-panel {
-        top: max(10px, env(safe-area-inset-top));
-        right: max(10px, env(safe-area-inset-right));
-        left: max(10px, env(safe-area-inset-left));
-        width: auto;
-        max-height: 72vh;
-      }
-
-      .lesson-panel {
-        top: max(10px, env(safe-area-inset-top));
-        right: max(10px, env(safe-area-inset-right));
-        left: max(10px, env(safe-area-inset-left));
-        width: auto;
-        max-height: 76vh;
-      }
-
-      .teacher-guide-panel {
-        top: max(10px, env(safe-area-inset-top));
-        right: max(10px, env(safe-area-inset-right));
-        left: max(10px, env(safe-area-inset-left));
-        width: auto;
-        max-height: 76vh;
-      }
-
-      #voiceControls {
-        right: max(10px, env(safe-area-inset-right));
-        bottom: calc(max(10px, env(safe-area-inset-bottom)) + 72px);
-        left: max(10px, env(safe-area-inset-left));
-        justify-content: center;
-      }
-
-      #voiceControls button { min-width: 0; flex: 1 1 0; }
-
-      .search-hint {
-        top: max(8px, env(safe-area-inset-top));
-      }
-
-      #questionLayer {
-        top: max(10px, env(safe-area-inset-top));
-        right: max(10px, env(safe-area-inset-right));
-        left: max(10px, env(safe-area-inset-left));
-        width: auto;
-        transform: none;
-      }
-    }
   </style>
-</head>
 <body>
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <symbol id="board-pen" viewBox="0 0 24 24"><path d="m16 3 5 5M4 20l4-1L21 6l-3-3L5 16z"/></symbol>
+    <symbol id="board-erase" viewBox="0 0 24 24"><path d="m4 13 9-9a2 2 0 0 1 3 0l4 4a2 2 0 0 1 0 3l-9 9H7l-3-3a3 3 0 0 1 0-4zm4-4 7 7m-4 4h10"/></symbol>
+    <symbol id="board-select" viewBox="0 0 24 24"><path d="m5 3 14 10-7 1-3 6z"/></symbol>
+    <symbol id="board-smooth" viewBox="0 0 24 24"><path d="M3 16c4 0 4-8 9-8s5 8 9 8"/></symbol>
+    <symbol id="board-undo" viewBox="0 0 24 24"><path d="M8 7 3 12l5 5M3 12h12a5 5 0 0 1 5 5"/></symbol>
+    <symbol id="board-trash" viewBox="0 0 24 24"><path d="M3 6h18m-16 0 1 15h12l1-15M9 6V3h6v3m-5 4v7m4-7v7"/></symbol>
+    <symbol id="board-out" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></symbol>
+    <symbol id="board-in" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M4 16v5h16v-5"/></symbol>
+    <symbol id="board-spark" viewBox="0 0 24 24"><path d="m12 2 2.6 7.4L22 12l-7.4 2.6L12 22l-2.6-7.4L2 12l7.4-2.6z"/></symbol>
+    <symbol id="board-search" viewBox="0 0 24 24"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></symbol>
+    <symbol id="board-book" viewBox="0 0 24 24"><path d="M4 4h13a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2zm0 13a2 2 0 0 1 2-2h13M8 8h7m-7 3h5"/></symbol>
+    <symbol id="board-guide" viewBox="0 0 24 24"><path d="M5 4h14v16H5zm3 5h8m-8 5h8"/></symbol>
+    <symbol id="board-more" viewBox="0 0 24 24"><path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/></symbol>
+    <symbol id="board-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="board-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3m-3 0h6"/></symbol>
+    <symbol id="board-stop" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="board-panel" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M14 5v14"/></symbol>
+    <symbol id="board-reply" viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zm12 0a4 4 0 0 1 0 6m2-9a8 8 0 0 1 0 12"/></symbol>
+  </svg>
   <main id="app" aria-label="互動白板">
-    <canvas id="board"></canvas>
-
-    <div id="toolbar" role="toolbar" aria-label="白板工具列">
-      <div id="whiteboardDrawingTools" class="whiteboard-drawing-tools" hidden>
-        <div class="tool-group" aria-label="繪圖工具">
-          <button class="icon-button" type="button" data-tool="pen" title="筆刷" aria-label="筆刷">✎</button>
-          <button class="icon-button" type="button" data-tool="strokeEraser" title="筆畫橡皮擦" aria-label="筆畫橡皮擦">⌧</button>
-          <button class="icon-button active" type="button" data-tool="select" title="拖放／選擇筆畫" aria-label="拖放／選擇筆畫">☝</button>
-        </div>
-
-        <div class="tool-group" aria-label="筆觸設定">
-          <div class="swatch-row" aria-label="快速顏色">
-            <button class="color-swatch active" type="button" data-color="#dc2626" style="--swatch-color: #dc2626" title="紅色" aria-label="紅色"></button>
-            <button class="color-swatch" type="button" data-color="#1d4ed8" style="--swatch-color: #1d4ed8" title="藍色" aria-label="藍色"></button>
-            <button class="color-swatch" type="button" data-color="#15803d" style="--swatch-color: #15803d" title="綠色" aria-label="綠色"></button>
+    <header class="board-topbar">
+      <div class="board-brand"><h1>長庚大學 · 互動白板</h1><span id="boardConnection" class="connection" role="status">未連線主頁</span></div>
+      <div id="conversationMode" class="mode-switch" role="group" aria-label="AI 對話模式">
+        <button type="button" data-mode="general" aria-pressed="false">一般</button>
+        <button type="button" data-mode="socratic" aria-pressed="false">蘇格拉底</button>
+        <button type="button" data-mode="guided" aria-pressed="true">引導思考</button>
+      </div>
+      <div class="top-actions">
+        <button id="lessonBtn" type="button" aria-controls="lessonPanel" title="課程講義"><svg class="icon" aria-hidden="true"><use href="#board-book"/></svg><span>課程講義</span></button>
+        <button id="searchBtn" type="button" aria-controls="searchPanel" title="網路搜尋"><svg class="icon" aria-hidden="true"><use href="#board-search"/></svg><span>網路搜尋</span></button>
+        <button id="teacherGuideBtn" type="button" aria-controls="teacherGuidePanel" title="教師指引"><svg class="icon" aria-hidden="true"><use href="#board-guide"/></svg><span>教師指引</span></button>
+        <details class="more" id="moreMenu">
+          <summary><svg class="icon" aria-hidden="true"><use href="#board-more"/></svg>更多</summary>
+          <div class="more-items">
+            <button id="exportPngBtn" type="button"  title="匯出 PNG"><svg class="icon" aria-hidden="true"><use href="#board-out"/></svg><span>匯出 PNG</span></button>
+            <button id="exportJsonBtn" type="button"  title="匯出 JSON"><svg class="icon" aria-hidden="true"><use href="#board-out"/></svg><span>匯出 JSON</span></button>
+            <button id="importJsonBtn" type="button"  title="匯入 JSON"><svg class="icon" aria-hidden="true"><use href="#board-in"/></svg><span>匯入 JSON</span></button>
+            <button id="clearConversationBtn" type="button" class="danger" title="重設課堂與白板"><svg class="icon" aria-hidden="true"><use href="#board-trash"/></svg><span>重設課堂與白板</span></button>
           </div>
-          <button class="icon-button active" id="smoothToggleBtn" type="button" title="筆跡平滑" aria-label="筆跡平滑" aria-pressed="true">≈</button>
+        </details>
+        <button id="historyBtn" type="button" aria-controls="boardSidebar" aria-expanded="true" title="側欄"><svg class="icon" aria-hidden="true"><use href="#board-panel"/></svg><span>側欄</span></button>
+      </div>
+    </header>
+    <div class="connection-note" id="connectionNote">請從主頁開啟白板，以使用語音、AI 分析、搜尋與講義討論。<a href="./index.html">返回主頁</a></div>
+    <div class="workspace" id="workspace" data-sidebar-open="true">
+      <div id="toolbar" class="draw-tools" role="toolbar" aria-label="繪圖工具">
+        <div class="tool-group" role="group" aria-label="繪圖工具">
+          <button type="button" class="icon-button active" data-tool="pen" aria-pressed="true" title="畫筆" aria-label="畫筆"><svg class="icon" aria-hidden="true"><use href="#board-pen"/></svg></button>
+          <button type="button" class="icon-button" data-tool="strokeEraser" aria-pressed="false" title="筆畫橡皮擦" aria-label="筆畫橡皮擦"><svg class="icon" aria-hidden="true"><use href="#board-erase"/></svg></button>
+          <button type="button" class="icon-button" data-tool="select" aria-pressed="false" title="選取／移動" aria-label="選取／移動"><svg class="icon" aria-hidden="true"><use href="#board-select"/></svg></button>
+        </div>
+        <div class="tool-group" role="group" aria-label="筆觸設定">
+           <button class="color-swatch active" type="button" data-color="#1b2722" style="--swatch-color:#1b2722" aria-pressed="true" title="黑色" aria-label="黑色"></button>
+           <button class="color-swatch" type="button" data-color="#dc2626" style="--swatch-color:#dc2626" aria-pressed="false" title="紅色" aria-label="紅色"></button>
+           <button class="color-swatch" type="button" data-color="#1d4ed8" style="--swatch-color:#1d4ed8" aria-pressed="false" title="藍色" aria-label="藍色"></button>
+           <button class="color-swatch" type="button" data-color="#15803d" style="--swatch-color:#15803d" aria-pressed="false" title="綠色" aria-label="綠色"></button>
+           <label class="pen-width">筆寬<select id="penWidth"><option value="2">細</option><option value="4" selected>中</option><option value="8">粗</option></select></label>
+        </div>
+        <div class="tool-group" role="group" aria-label="繪圖編輯">
+          <button id="smoothToggleBtn" type="button" class="icon-button active" aria-pressed="true" title="筆跡平滑" aria-label="筆跡平滑"><svg class="icon" aria-hidden="true"><use href="#board-smooth"/></svg></button>
+          <button id="undoBtn" type="button" class="icon-button" disabled title="復原" aria-label="復原"><svg class="icon" aria-hidden="true"><use href="#board-undo"/></svg></button>
+          <button id="deleteSelectedBtn" type="button" class="icon-button danger" disabled title="刪除所選" aria-label="刪除所選"><svg class="icon" aria-hidden="true"><use href="#board-close"/></svg></button>
+          <button id="clearBtn" type="button" class="icon-button danger" title="清除白板" aria-label="清除白板"><svg class="icon" aria-hidden="true"><use href="#board-trash"/></svg></button>
         </div>
       </div>
-
-      <div class="tool-group whiteboard-tools-toggle">
-        <button id="whiteboardToolsToggle" type="button" aria-expanded="false" aria-controls="whiteboardDrawingTools whiteboardTools">⚙ 啟用白板</button>
-      </div>
-
-      <div id="whiteboardTools" class="whiteboard-tools" hidden>
-        <div class="tool-group" aria-label="白板繪圖操作">
-          <button class="icon-button" id="undoBtn" type="button" title="返回上一步" aria-label="返回上一步" disabled>↶</button>
-          <button class="icon-button danger" id="deleteSelectedBtn" type="button" title="刪除所選" aria-label="刪除所選" disabled>⌦</button>
-          <button class="icon-button danger" id="clearBtn" type="button" title="清除白板" aria-label="清除白板">×</button>
-          <button class="icon-button" id="exportPngBtn" type="button" title="匯出 PNG" aria-label="匯出 PNG">⇩</button>
-          <button class="icon-button" id="exportJsonBtn" type="button" title="匯出 JSON" aria-label="匯出 JSON">{}</button>
-          <button class="icon-button" id="importJsonBtn" type="button" title="匯入 JSON" aria-label="匯入 JSON">⇧</button>
+      <section class="drawing-area" aria-label="白板畫布區">
+        <div class="canvas-frame" id="canvasFrame">
+          <canvas id="board" aria-label="繪圖畫布"></canvas>
+          <div class="canvas-guide" id="canvasGuide"><strong>在白板上書寫或作圖</strong><span>完成後，可以開始說話或請 AI 分析白板。</span></div>
+          <textarea id="stickyEditor" aria-label="便條內容"></textarea>
+          <div id="status" role="status" aria-live="polite"></div>
         </div>
-      </div>
-
-      <div class="tool-group" aria-label="AI 與互動功能">
-        <button class="analyze-button" id="analyzeBtn" type="button" title="送出目前白板畫面給 AI 分析" aria-label="送出目前白板畫面給 AI 分析">✦ AI 分析</button>
-        <button class="analyze-button" id="searchBtn" type="button" title="搜尋網路並由 AI 整理" aria-label="搜尋網路並由 AI 整理">⌕ 網路搜尋</button>
-        <button class="analyze-button" id="lessonBtn" type="button" title="上傳課程講義並開始蘇格拉底討論" aria-label="上傳課程講義並開始蘇格拉底討論">▤ 課程講義</button>
-        <button class="analyze-button" id="historyBtn" type="button" aria-controls="historyPanel" aria-expanded="false">☰ 對話歷程</button>
-        <button class="analyze-button" id="teacherGuideBtn" type="button" title="設定教師提問指引" aria-label="設定教師提問指引">☷ 教師指引</button>
-        <button class="analyze-button danger" id="clearConversationBtn" type="button" title="清除聊天、AI 問題與白板內容" aria-label="清除聊天、AI 問題與白板內容">⌫ 清除對話</button>
-      </div>
-
-      <div class="tool-group" aria-label="白板模式">
-        <label for="conversationMode">模式</label>
-        <select id="conversationMode" title="切換 AI 對話模式" aria-label="切換 AI 對話模式">
-          <option value="socratic">蘇格拉底模式</option>
-          <option value="guided" selected>引導思考／釐清</option>
-          <option value="general">一般模式</option>
-        </select>
-      </div>
+        <div id="voiceControls" aria-label="語音與白板分析">
+          <span id="voiceStatus" role="status" aria-live="polite">待命</span>
+          <button id="voiceToggleButton" type="button" class="primary" aria-pressed="false" title="開始說話"><svg class="icon" aria-hidden="true"><use href="#board-mic"/></svg><span>開始說話</span></button>
+          <label class="interrupt-mode" title="AI 朗讀時可直接開口插話"><input id="interruptMode" type="checkbox" aria-description="AI 朗讀時可直接開口插話">允許打斷</label>
+          <button id="analyzeBtn" type="button" class="secondary" aria-controls="analysisPanel" title="AI 分析白板"><svg class="icon" aria-hidden="true"><use href="#board-spark"/></svg><span>AI 分析白板</span></button>
+        </div>
+      </section>
+      <aside class="sidebar" id="boardSidebar" aria-label="字幕與 AI 對話">
+        <header class="sidebar-head"><h2 id="sidebarTitle">字幕與 AI 對話</h2><div class="sidebar-head-actions">
+          <button id="showCaptionsBtn" type="button" aria-controls="historyPanel" hidden title="字幕"><svg class="icon" aria-hidden="true"><use href="#board-panel"/></svg><span>字幕</span></button>
+          <button id="showAnalysisBtn" type="button" class="icon-button" aria-controls="analysisPanel" title="開啟白板分析面板" aria-label="開啟白板分析面板"><svg class="icon" aria-hidden="true"><use href="#board-spark"/></svg></button>
+          <button id="historyClose" type="button" class="icon-button" title="收合側欄" aria-label="收合側欄"><svg class="icon" aria-hidden="true"><use href="#board-close"/></svg></button>
+        </div></header>
+        <div class="sidebar-content">
+          <section id="historyPanel" aria-label="字幕與 AI 對話">
+            <div class="question-slot"><p class="question-empty" id="questionEmpty">目前沒有 AI 提問。</p>
+              <section id="questionLayer" aria-label="AI訊息" aria-live="polite" hidden>
+                <div class="question-layer-heading">
+                  <span class="question-layer-label" id="questionLayerLabel">AI訊息｜第 1 則</span>
+                  <div class="question-layer-nav" aria-label="AI 問題瀏覽">
+                    <button id="questionPrevious" type="button" title="查看上一題" aria-label="查看上一題" disabled>上一題</button>
+                    <button id="questionNext" type="button" title="查看下一題" aria-label="查看下一題" disabled>下一題</button>
+                    <button class="question-layer-close" id="questionLayerClose" type="button" title="關閉AI訊息" aria-label="關閉AI訊息"><svg class="icon" aria-hidden="true"><use href="#board-close"/></svg></button>
+                  </div>
+                </div>
+                <p id="questionLayerText"></p>
+                <p id="questionLayerSummary" class="question-layer-summary" hidden></p>
+                <ul id="questionLayerItems" class="question-layer-items" aria-label="目前整理的思考項目" hidden></ul>
+                <ul id="questionLayerOptions" aria-label="回答選項" hidden></ul>
+              </section>
+            </div>
+            <div class="history-heading"><strong>對話字幕紀錄</strong><button id="voiceQuestionButton" type="button" class="icon-button" disabled title="顯示 AI 提問" aria-label="顯示 AI 提問"><svg class="icon" aria-hidden="true"><use href="#board-reply"/></svg></button></div>
+            <div class="history-list" id="historyList" tabindex="0"><p class="history-empty">目前還沒有對話。</p></div>
+          </section>
+          <section class="analysis-panel" id="analysisPanel" aria-label="AI 白板分析" hidden>
+            <div class="panel-heading">
+              <div>
+                <strong>AI 白板分析</strong>
+                <small id="analysisModel">尚未連接主頁</small>
+              </div>
+              <button class="icon-button panel-close" id="analysisClose" type="button" title="關閉分析面板" aria-label="關閉分析面板"><svg class="icon" aria-hidden="true"><use href="#board-close"/></svg></button>
+            </div>
+            <label class="analysis-prompt-label" for="analysisPrompt">分析提示（可選）</label>
+            <textarea id="analysisPrompt" rows="2" maxlength="1000" placeholder="例如：請找出這個解題步驟可能的錯誤。"></textarea>
+            <p class="analysis-result" id="analysisResult">按下「AI 分析白板」後，會擷取目前白板畫面並送到模型。</p>
+          </section>
+          <section class="search-panel" id="searchPanel" aria-label="AI 網路搜尋結果" hidden>
+            <div class="panel-heading">
+              <div>
+                <strong>AI 網路搜尋</strong>
+                <small id="searchQueryLabel">輸入問題，AI 會產生搜尋關鍵詞</small>
+              </div>
+              <button class="icon-button panel-close" id="searchClose" type="button" title="關閉搜尋面板" aria-label="關閉搜尋面板"><svg class="icon" aria-hidden="true"><use href="#board-close"/></svg></button>
+            </div>
+            <label class="analysis-prompt-label" for="searchPrompt">搜尋要求</label>
+            <textarea id="searchPrompt" rows="2" maxlength="1200" placeholder="例如：找三個適合國中生理解牛頓第三定律的生活例子…"></textarea>
+            <div class="search-actions"><button class="secondary" id="searchSubmit" type="button">產生關鍵詞並搜尋</button></div>
+            <p class="search-status" id="searchStatus" aria-live="polite">尚未搜尋。</p>
+            <div id="searchHint" class="search-hint" hidden></div><div class="search-items" id="searchItems"></div>
+          </section>
+          <section class="lesson-panel" id="lessonPanel" aria-label="課程講義與蘇格拉底討論" hidden>
+            <div class="panel-heading">
+              <div>
+                <strong>課程講義討論</strong>
+                <small>支援文字層 PDF、TXT、MD。掃描影像 PDF 不支援；資料會保存在此瀏覽器的 localStorage。</small>
+              </div>
+              <button class="icon-button panel-close" id="lessonClose" type="button" title="關閉課程講義面板" aria-label="關閉課程講義面板"><svg class="icon" aria-hidden="true"><use href="#board-close"/></svg></button>
+            </div>
+            <input class="lesson-file-input" id="lessonFileInput" type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown" multiple>
+            <div class="lesson-files" id="lessonFiles"></div>
+            <p class="lesson-status" id="lessonStatus" role="status" aria-live="polite">尚未載入講義。</p>
+            <div class="lesson-actions">
+              <button class="secondary" id="lessonGenerateBtn" type="button">整理提問主題</button>
+              <button id="lessonStartBtn" type="button" disabled>開始討論</button>
+              <button class="danger" id="lessonEndBtn" type="button" disabled>結束討論並評量</button>
+              <button class="danger" id="lessonClearBtn" type="button">清除本地課堂</button>
+            </div>
+            <h3 class="lesson-section-title">提問主題</h3>
+            <div class="lesson-topics" id="lessonTopics"><p class="lesson-empty">上傳講義後由 LLM 決定主題數量。</p></div>
+            <h3 class="lesson-section-title">結束評量</h3>
+            <div class="lesson-evaluation" id="lessonEvaluation"><p class="lesson-empty">討論結束後顯示各主題完整度。</p></div>
+          </section>
+          <section class="teacher-guide-panel" id="teacherGuidePanel" aria-label="教師提問指引" hidden>
+            <div class="panel-heading">
+              <div>
+                <strong>教師指引</strong>
+                <small>這些內容會作為教材討論的 system prompt，影響主題整理與後續提問風格。</small>
+              </div>
+              <button class="icon-button panel-close" id="teacherGuideClose" type="button" title="關閉教師指引" aria-label="關閉教師指引"><svg class="icon" aria-hidden="true"><use href="#board-close"/></svg></button>
+            </div>
+            <div class="teacher-guide-options">
+              <label class="teacher-guide-option"><input type="checkbox" data-guide="減少記憶性的專有名詞，偏向概念提問。">減少記憶性的專有名詞，偏向概念提問。</label>
+              <label class="teacher-guide-option"><input type="checkbox" data-guide="著重問題的本質，先釐清核心定義與假設。">著重問題的本質，先釐清核心定義與假設。</label>
+              <label class="teacher-guide-option"><input type="checkbox" data-guide="允許有時候先給出一些答案或提示，不要每一次只有問題。">允許有時候先給出一些答案或提示，不要每一次只有問題。</label>
+              <label class="teacher-guide-option"><input type="checkbox" data-guide="著重不同方案、觀點或策略之間的取捨探討。">著重不同方案、觀點或策略之間的取捨探討。</label>
+            </div>
+            <textarea id="teacherGuideCustom" maxlength="1200" placeholder="其他教師指引，例如：先要求學生說出證據，再討論結論。"></textarea>
+            <p class="teacher-guide-preview" id="teacherGuidePreview">尚未設定額外指引；將使用預設蘇格拉底模式。</p>
+            <div class="teacher-guide-actions"><button class="secondary" id="teacherGuideSaveBtn" type="button">儲存教師指引</button></div>
+          </section>
+        </div>
+        <div class="live-caption" role="status" aria-live="polite"><strong id="liveLabel">待命</strong><span id="liveText">開始說話後，這裡會顯示語音狀態。</span></div>
+      </aside>
     </div>
-
-    <div id="status" role="status" aria-live="polite"></div>
-    <div id="searchHint" class="search-hint" role="status" aria-live="polite" hidden></div>
-    <section class="history-panel" id="historyPanel" aria-label="對話歷程" hidden>
-      <div class="history-heading">
-        <strong>對話歷程</strong>
-        <button class="history-close" id="historyClose" type="button" title="關閉對話歷程" aria-label="關閉對話歷程">×</button>
-      </div>
-      <div class="history-list" id="historyList"><p class="history-empty">目前還沒有對話。</p></div>
-    </section>
-    <section class="analysis-panel" id="analysisPanel" aria-label="AI 白板分析" hidden>
-      <div class="analysis-heading">
-        <div>
-          <strong>AI 白板分析</strong>
-          <small id="analysisModel">尚未連接主頁</small>
-        </div>
-        <button class="analysis-close" id="analysisClose" type="button" title="關閉分析面板" aria-label="關閉分析面板">×</button>
-      </div>
-      <label class="analysis-prompt-label" for="analysisPrompt">分析提示（可選）</label>
-      <textarea id="analysisPrompt" rows="2" maxlength="1000" placeholder="例如：請找出這個解題步驟可能的錯誤。"></textarea>
-      <p class="analysis-result" id="analysisResult">按下工具列的「AI 分析」後，會擷取目前白板畫面並送到模型。</p>
-    </section>
-    <section class="search-panel" id="searchPanel" aria-label="AI 網路搜尋結果" hidden>
-      <div class="search-heading">
-        <div>
-          <strong>AI 網路搜尋</strong>
-          <small id="searchQueryLabel">輸入問題，AI 會產生搜尋關鍵詞</small>
-        </div>
-        <button class="search-close" id="searchClose" type="button" title="關閉搜尋面板" aria-label="關閉搜尋面板">×</button>
-      </div>
-      <label class="analysis-prompt-label" for="searchPrompt">搜尋要求</label>
-      <textarea id="searchPrompt" rows="2" maxlength="1200" placeholder="例如：找三個適合國中生理解牛頓第三定律的生活例子…"></textarea>
-      <div class="search-actions"><button class="analyze-button" id="searchSubmit" type="button">產生關鍵詞並搜尋</button></div>
-      <p class="search-status" id="searchStatus" aria-live="polite">尚未搜尋。</p>
-      <div class="search-items" id="searchItems"></div>
-    </section>
-    <section class="lesson-panel" id="lessonPanel" aria-label="課程講義與蘇格拉底討論" hidden>
-      <div class="lesson-heading">
-        <div>
-          <strong>課程講義討論</strong>
-          <small>支援文字層 PDF、TXT、MD。掃描影像 PDF 不支援；資料會保存在此瀏覽器的 localStorage。</small>
-        </div>
-        <button class="lesson-close" id="lessonClose" type="button" title="關閉課程講義面板" aria-label="關閉課程講義面板">×</button>
-      </div>
-      <input class="lesson-file-input" id="lessonFileInput" type="file" accept=".pdf,.txt,.md,application/pdf,text/plain,text/markdown" multiple>
-      <div class="lesson-files" id="lessonFiles"></div>
-      <p class="lesson-status" id="lessonStatus" role="status" aria-live="polite">尚未載入講義。</p>
-      <div class="lesson-actions">
-        <button class="analyze-button" id="lessonGenerateBtn" type="button">整理提問主題</button>
-        <button id="lessonStartBtn" type="button" disabled>開始討論</button>
-        <button class="danger" id="lessonEndBtn" type="button" disabled>結束討論並評量</button>
-        <button class="danger" id="lessonClearBtn" type="button">清除本地課堂</button>
-      </div>
-      <h3 class="lesson-section-title">提問主題</h3>
-      <div class="lesson-topics" id="lessonTopics"><p class="lesson-empty">上傳講義後由 LLM 決定主題數量。</p></div>
-      <h3 class="lesson-section-title">結束評量</h3>
-      <div class="lesson-evaluation" id="lessonEvaluation"><p class="lesson-empty">討論結束後顯示各主題完整度。</p></div>
-    </section>
-    <section class="teacher-guide-panel" id="teacherGuidePanel" aria-label="教師提問指引" hidden>
-      <div class="teacher-guide-heading">
-        <div>
-          <strong>教師指引</strong>
-          <small>這些內容會作為教材討論的 system prompt，影響主題整理與後續提問風格。</small>
-        </div>
-        <button class="teacher-guide-close" id="teacherGuideClose" type="button" title="關閉教師指引" aria-label="關閉教師指引">×</button>
-      </div>
-      <div class="teacher-guide-options">
-        <label class="teacher-guide-option"><input type="checkbox" data-guide="減少記憶性的專有名詞，偏向概念提問。">減少記憶性的專有名詞，偏向概念提問。</label>
-        <label class="teacher-guide-option"><input type="checkbox" data-guide="著重問題的本質，先釐清核心定義與假設。">著重問題的本質，先釐清核心定義與假設。</label>
-        <label class="teacher-guide-option"><input type="checkbox" data-guide="允許有時候先給出一些答案或提示，不要每一次只有問題。">允許有時候先給出一些答案或提示，不要每一次只有問題。</label>
-        <label class="teacher-guide-option"><input type="checkbox" data-guide="著重不同方案、觀點或策略之間的取捨探討。">著重不同方案、觀點或策略之間的取捨探討。</label>
-      </div>
-      <textarea id="teacherGuideCustom" maxlength="1200" placeholder="其他教師指引，例如：先要求學生說出證據，再討論結論。"></textarea>
-      <p class="teacher-guide-preview" id="teacherGuidePreview">尚未設定額外指引；將使用預設蘇格拉底模式。</p>
-      <div class="teacher-guide-actions"><button class="analyze-button" id="teacherGuideSaveBtn" type="button">儲存教師指引</button></div>
-    </section>
-    <div id="voiceControls" aria-label="語音錄音控制">
-      <span id="voiceStatus" role="status" aria-live="polite">待命</span>
-      <label class="interrupt-mode"><input id="interruptMode" type="checkbox">打斷模式</label>
-      <button id="voiceToggleButton" type="button" aria-label="收音" aria-pressed="false">🎙 收音</button>
-      <button id="voiceQuestionButton" type="button" aria-label="顯示AI的訊息" disabled>？ 顯示AI的訊息</button>
-    </div>
-    <section id="questionLayer" aria-label="AI訊息" aria-live="polite" hidden>
-      <div class="question-layer-heading">
-        <span class="question-layer-label" id="questionLayerLabel">AI訊息｜第 1 則</span>
-        <div class="question-layer-nav" aria-label="AI 問題瀏覽">
-          <button id="questionPrevious" type="button" title="查看上一題" aria-label="查看上一題" disabled>上一題</button>
-          <button id="questionNext" type="button" title="查看下一題" aria-label="查看下一題" disabled>下一題</button>
-          <button class="question-layer-close" id="questionLayerClose" type="button" title="關閉AI訊息" aria-label="關閉AI訊息">×</button>
-        </div>
-      </div>
-      <p id="questionLayerText"></p>
-      <p id="questionLayerSummary" class="question-layer-summary" hidden></p>
-      <ul id="questionLayerItems" class="question-layer-items" aria-label="目前整理的思考項目" hidden></ul>
-      <ul id="questionLayerOptions" aria-label="回答選項" hidden></ul>
-    </section>
-    <textarea id="stickyEditor" aria-label="便條內容" hidden></textarea>
     <input type="file" id="importJsonInput" accept="application/json" hidden>
   </main>
 
@@ -881,9 +325,9 @@
     const canvas = document.getElementById("board");
     const ctx = canvas.getContext("2d");
     const toolbar = document.getElementById("toolbar");
-    const whiteboardDrawingTools = document.getElementById("whiteboardDrawingTools");
-    const whiteboardToolsToggle = document.getElementById("whiteboardToolsToggle");
-    const whiteboardTools = document.getElementById("whiteboardTools");
+    const canvasFrame = document.getElementById("canvasFrame");
+    const canvasGuide = document.getElementById("canvasGuide");
+    const penWidth = document.getElementById("penWidth");
     const smoothToggleBtn = document.getElementById("smoothToggleBtn");
     const undoBtn = document.getElementById("undoBtn");
     const deleteSelectedBtn = document.getElementById("deleteSelectedBtn");
@@ -933,7 +377,16 @@
     const teacherGuideSaveBtn = document.getElementById("teacherGuideSaveBtn");
     const clearConversationBtn = document.getElementById("clearConversationBtn");
     const conversationMode = document.getElementById("conversationMode");
-    const voiceControls = document.getElementById("voiceControls");
+    const workspace = document.getElementById("workspace");
+    const sidebar = document.getElementById("boardSidebar");
+    const sidebarTitle = document.getElementById("sidebarTitle");
+    const showCaptionsBtn = document.getElementById("showCaptionsBtn");
+    const showAnalysisBtn = document.getElementById("showAnalysisBtn");
+    const connectionBadge = document.getElementById("boardConnection");
+    const connectionNote = document.getElementById("connectionNote");
+    const questionEmpty = document.getElementById("questionEmpty");
+    const liveLabel = document.getElementById("liveLabel");
+    const liveText = document.getElementById("liveText");
     const voiceStatus = document.getElementById("voiceStatus");
     const interruptMode = document.getElementById("interruptMode");
     const voiceToggleButton = document.getElementById("voiceToggleButton");
@@ -963,7 +416,7 @@
     const AUTOSAVE_KEY = "infinite-whiteboard.autosave.v1";
     const AUTOSAVE_DELAY = 250;
     const PINCH_ZOOM_DEADZONE = 0.015;
-    const DEFAULT_STROKE_COLOR = "#dc2626";
+    const DEFAULT_STROKE_COLOR = "#1b2722";
     const DEFAULT_STROKE_WIDTH = 4;
     const SHAPE_TOOLS = new Set(["line", "rect", "circle", "ellipse"]);
 
@@ -976,7 +429,8 @@
     let strokes = [];
     let undoStack = [];
     let redoStack = [];
-    let activeTool = "select";
+    let activeTool = "pen";
+    let strokeWidth = DEFAULT_STROKE_WIDTH;
     let strokeColor = DEFAULT_STROKE_COLOR;
     let stickyColor = DEFAULT_STICKY_COLOR;
     let smoothStrokes = true;
@@ -1006,7 +460,6 @@
     let statusTimer = 0;
     let autosaveTimer = 0;
     let analysisRequestId = "";
-    let analysisHideTimer = 0;
     let analysisPending = false;
     let currentVoiceState = "idle";
     let currentVoiceDetail = "";
@@ -1015,16 +468,17 @@
     let layerCanvas = document.createElement("canvas");
     let layerCtx = layerCanvas.getContext("2d");
     let currentConversationMode = "guided";
+    let parentConnected = false;
     let parentHasApiKey = false;
     let parentAnalysisSupported = false;
     let parentSearchConfigured = false;
 
     function cssWidth() {
-      return canvas.clientWidth || window.innerWidth;
+      return canvasFrame.getBoundingClientRect().width;
     }
 
     function cssHeight() {
-      return canvas.clientHeight || window.innerHeight;
+      return canvasFrame.getBoundingClientRect().height;
     }
 
     function clamp(value, min, max) {
@@ -1062,15 +516,13 @@
 
     function resizeCanvas() {
       const dpr = window.devicePixelRatio || 1;
-      const width = Math.max(1, window.innerWidth);
-      const height = Math.max(1, window.innerHeight);
+      const width = Math.max(1, cssWidth());
+      const height = Math.max(1, cssHeight());
 
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * dpr);
-      canvas.style.width = width + "px";
-      canvas.style.height = height + "px";
-
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
+      markLayerDirty();
       resizeLayer();
       redraw();
     }
@@ -1099,7 +551,7 @@
         layerCanvas.height = Math.round(height * dpr);
         markLayerDirty();
       }
-      layerCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      layerCtx.setTransform(layerCanvas.width / width, 0, 0, layerCanvas.height / height, 0, 0);
     }
 
     function clearCanvas() {
@@ -1503,6 +955,7 @@
     }
 
     function redraw() {
+      canvasGuide.hidden = Boolean(strokes.length || currentStroke || previewShape);
       clearCanvas();
       drawGrid();
       drawAllStrokes();
@@ -1514,8 +967,10 @@
 
     function setTool(tool) {
       activeTool = tool;
+      canvas.dataset.tool = tool;
       for (const button of toolbar.querySelectorAll("[data-tool]")) {
         button.classList.toggle("active", button.dataset.tool === tool);
+        button.setAttribute("aria-pressed", String(button.dataset.tool === tool));
       }
       updatePanCursor();
       requestRedraw();
@@ -1528,7 +983,9 @@
     function updateActiveSwatch() {
       const selectedColor = strokeColor.toLowerCase();
       for (const swatch of toolbar.querySelectorAll("[data-color]")) {
-        swatch.classList.toggle("active", swatch.dataset.color.toLowerCase() === selectedColor);
+        const active = swatch.dataset.color.toLowerCase() === selectedColor;
+        swatch.classList.toggle("active", active);
+        swatch.setAttribute("aria-pressed", String(active));
       }
     }
 
@@ -1550,7 +1007,7 @@
         },
         settings: {
           color: strokeColor,
-          width: DEFAULT_STROKE_WIDTH,
+          width: strokeWidth,
           stickyColor,
           smoothStrokes
         },
@@ -1571,6 +1028,7 @@
     }
 
     function captureBoardImage() {
+      resizeCanvas();
       const maxDimension = 1280;
       const sourceWidth = canvas.width;
       const sourceHeight = canvas.height;
@@ -1590,16 +1048,45 @@
       });
     }
 
-    function hideAnalysisPanel() {
-      clearTimeout(analysisHideTimer);
-      analysisHideTimer = 0;
-      analysisPanel.hidden = true;
+    const sidebarPanels = new Map([
+      [historyPanel, "字幕與 AI 對話"], [analysisPanel, "AI 白板分析"],
+      [searchPanel, "網路搜尋"], [lessonPanel, "課程講義"], [teacherGuidePanel, "教師指引"]
+    ]);
+    let currentPanel = historyPanel;
+
+    function setSidebarOpen(open) {
+      sidebar.hidden = !open;
+      workspace.dataset.sidebarOpen = String(open);
+      historyBtn.setAttribute("aria-expanded", String(open));
     }
 
-    function showAnalysisPanelTemporarily() {
-      clearTimeout(analysisHideTimer);
-      analysisPanel.hidden = false;
-      analysisHideTimer = setTimeout(hideAnalysisPanel, 2000);
+    function showSidebarPanel(panel) {
+      currentPanel = panel;
+      for (const item of sidebarPanels.keys()) item.hidden = item !== panel;
+      sidebarTitle.textContent = sidebarPanels.get(panel);
+      showCaptionsBtn.hidden = panel === historyPanel;
+      showAnalysisBtn.hidden = panel === analysisPanel;
+      setSidebarOpen(true);
+      if (panel === historyPanel) restoreHistoryScroll();
+    }
+
+    function closeSidebarPanel() {
+      showSidebarPanel(historyPanel);
+      historyList.focus();
+    }
+
+    function setParentConnection(connected) {
+      parentConnected = connected;
+      connectionBadge.dataset.connected = String(connected);
+      connectionBadge.textContent = connected ? "已連線主頁" : "未連線主頁";
+      connectionNote.hidden = connected;
+    }
+
+    function requireMainPage(feature) {
+      if (parentConnected && window.opener && !window.opener.closed) return true;
+      setParentConnection(false);
+      showStatus("請從主頁開啟白板，即可使用" + feature + "。");
+      return false;
     }
 
     function setAnalysisResult(text, state = "") {
@@ -1609,8 +1096,8 @@
 
     function setAnalysisPending(pending) {
       analysisPending = pending;
-      analyzeBtn.disabled = pending || !parentHasApiKey || !parentAnalysisSupported;
-      analyzeBtn.textContent = pending ? "分析中…" : "✦ AI 分析";
+      analyzeBtn.disabled = pending;
+      analyzeBtn.querySelector("span").textContent = pending ? "分析中…" : "AI 分析白板";
       updateVoiceControls(currentVoiceState, currentVoiceDetail);
     }
 
@@ -1742,7 +1229,6 @@
       saveTeacherGuideDraft(guides, custom);
       if (lessonSession && lessonApi) lessonSession = lessonApi.saveLessonSession({ ...lessonSession, teacherGuides: guides, teacherGuideCustom: custom });
       renderTeacherGuide();
-      teacherGuidePanel.hidden = true;
       setLessonStatus(lessonSession ? "教師指引已保存，下一次主題整理或提問會套用。" : "教師指引範本已保存；上傳講義後會套用。", "");
       if (lessonSession) sendToParent({ type: "socrates.board.lesson-guide-updated", sessionId: lessonSession.sessionId });
     }
@@ -1750,7 +1236,8 @@
     async function handleLessonFiles(event) {
       const files = [...(event.target.files || [])];
       if (!files.length) return;
-      lessonPanel.hidden = false; lessonPending = true; setLessonStatus("正在讀取講義文字…", "pending"); renderLessonSession();
+      if (!requireMainPage("講義討論")) { lessonFileInput.value = ""; return; }
+      lessonPending = true; setLessonStatus("正在讀取講義文字…", "pending"); renderLessonSession();
       try {
         const api = await lessonApiPromise;
         const parsed = [];
@@ -1766,7 +1253,7 @@
     }
 
     function requestLessonTopics() {
-      if (!lessonSession?.sessionId || lessonPending) return;
+      if (!requireMainPage("講義討論") || !lessonSession?.sessionId || lessonPending) return;
       lessonPending = true; lessonRequestId = `lesson-topics-${Date.now()}`; setLessonStatus("正在請 LLM 根據講義整理主題…", "pending"); renderLessonSession();
       if (!sendToParent({ type: "socrates.board.lesson-ready", sessionId: lessonSession.sessionId, requestId: lessonRequestId })) {
         lessonPending = false; setLessonStatus("主頁已關閉，無法整理講義主題。", "error"); renderLessonSession();
@@ -1774,12 +1261,12 @@
     }
 
     function startLesson() {
-      if (!lessonSession?.sessionId || !lessonSession.topics?.length) return;
+      if (!requireMainPage("講義討論") || !lessonSession?.sessionId || !lessonSession.topics?.length) return;
       sendToParent({ type: "socrates.board.lesson-start", sessionId: lessonSession.sessionId });
     }
 
     function endLesson() {
-      if (!lessonSession?.sessionId || lessonSession.status !== "discussion") return;
+      if (!requireMainPage("講義評量") || !lessonSession?.sessionId || lessonSession.status !== "discussion") return;
       if (!confirm("確定要結束講義討論並產生各主題評量嗎？")) return;
       lessonPending = true; setLessonStatus("正在結束討論並評量…", "pending"); renderLessonSession();
       sendToParent({ type: "socrates.board.lesson-end", sessionId: lessonSession.sessionId });
@@ -1793,40 +1280,34 @@
     function updateVoiceControls(state, detail = "") {
       currentVoiceState = state;
       currentVoiceDetail = detail;
-      const labels = { listening: "聽取中", thinking: "思考中", speaking: "講話中", idle: "待命", "await-tap": "等待操作", error: "錯誤" };
+      const labels = { listening: "聽取中", thinking: "思考中", speaking: "朗讀中", idle: "待命", "await-tap": "等待操作", error: "錯誤" };
       const voiceLabel = labels[state] || "待命";
       voiceStatus.textContent = analysisPending ? (state === "speaking" || state === "listening" ? `${voiceLabel}・分析白板中` : "分析白板中") : voiceLabel;
       voiceStatus.dataset.state = analysisPending ? "analyzing" : state;
       voiceStatus.title = analysisPending ? "AI 正在分析白板" : detail;
-      const active = state === "listening";
-      const interruptible = ["listening", "speaking", "thinking"].includes(state);
-      voiceToggleButton.setAttribute("aria-pressed", String(active));
-      voiceToggleButton.disabled = false;
-      if (state === "listening") {
-        voiceToggleButton.textContent = "Ⅱ 暫停收音";
-        voiceToggleButton.setAttribute("aria-label", "暫停收音");
-      } else if (state === "speaking") {
-        voiceToggleButton.textContent = "Ⅱ 停止朗讀";
-        voiceToggleButton.setAttribute("aria-label", "停止朗讀");
-      } else if (state === "thinking") {
-        voiceToggleButton.textContent = "Ⅱ 停止處理";
-        voiceToggleButton.setAttribute("aria-label", "停止處理");
-      } else {
-        voiceToggleButton.textContent = "🎙 收音";
-        voiceToggleButton.setAttribute("aria-label", "收音");
-      }
-      voiceToggleButton.dataset.interruptible = String(interruptible);
+      const actions = { listening: "停止收音", speaking: "停止朗讀", thinking: "停止處理" };
+      const stopping = Boolean(actions[state]);
+      const action = actions[state] || "開始說話";
+      voiceToggleButton.setAttribute("aria-pressed", String(state === "listening"));
+      voiceToggleButton.setAttribute("aria-label", action);
+      voiceToggleButton.title = action;
+      voiceToggleButton.querySelector("span").textContent = action;
+      voiceToggleButton.querySelector("use").setAttribute("href", stopping ? "#board-stop" : "#board-mic");
+      voiceToggleButton.dataset.interruptible = String(stopping);
+      liveLabel.textContent = voiceLabel;
+      liveText.textContent = detail || (state === "idle" ? "開始說話後，這裡會顯示語音狀態。" : "");
     }
 
     function showQuestionLayer(message) {
       const text = typeof message.text === "string" ? message.text.trim() : "";
       const summary = typeof message.summary === "string" ? message.summary.trim().slice(0, 800) : "";
       const items = Array.isArray(message.items) ? message.items.map((item) => String(item || "").trim().slice(0, 240)).filter(Boolean).slice(0, 8) : [];
-      if (!text && !summary && !items.length) return;
+
       const questionId = String(message.questionId || `question-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
       const options = Array.isArray(message.options) ? message.options
         .map((option) => ({ label: String(option?.label || "").trim().slice(0, 4), text: String(option?.text || "").trim().slice(0, 240) }))
         .filter((option) => option.text).slice(0, 8) : [];
+      if (!text && !summary && !items.length && !options.length) return;
       activeQuestionId = questionId;
       const existingIndex = questionHistory.findIndex((item) => item.questionId === questionId);
       if (existingIndex >= 0) questionHistoryIndex = existingIndex;
@@ -1848,6 +1329,7 @@
       }
       renderQuestionHistoryItem();
       questionLayer.hidden = false;
+      questionEmpty.hidden = true;
     }
 
     function hideQuestionLayer(message = {}) {
@@ -1855,12 +1337,14 @@
       if (questionId && activeQuestionId && questionId !== activeQuestionId) return;
       activeQuestionId = "";
       questionLayer.hidden = true;
+      questionEmpty.hidden = false;
     }
 
     function renderQuestionHistoryItem() {
       const item = questionHistory[questionHistoryIndex];
       if (!item) {
         questionLayer.hidden = true;
+        questionEmpty.hidden = false;
         questionLayerLabel.textContent = "AI訊息";
         questionLayerText.textContent = "";
         questionLayerText.hidden = true;
@@ -1913,6 +1397,7 @@
       questionHistoryIndex = questionHistory.length - 1;
       renderQuestionHistoryItem();
       questionLayer.hidden = false;
+      questionEmpty.hidden = true;
     }
 
     function clearQuestionHistory() {
@@ -1982,8 +1467,12 @@
 
     function requestSearch() {
       if (searchPending) return;
-      if (!window.opener || window.opener.closed) {
-        setSearchStatus("請從 Socrates Voice AI 主頁開啟白板，才能使用搜尋設定。", "error");
+      if (!requireMainPage("網路搜尋")) {
+        setSearchStatus("請從主頁開啟白板，以使用網路搜尋。", "error");
+        return;
+      }
+      if (!parentSearchConfigured) {
+        setSearchStatus("請先在主頁設定搜尋模型、Google 搜尋 API Key 與搜尋引擎 ID（CX）。", "error");
         return;
       }
       const prompt = searchPrompt.value.trim();
@@ -1995,7 +1484,7 @@
       searchRequestId = `search-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
       searchPending = true;
       searchItems.replaceChildren();
-      setSearchHint("🔎 AI 正在搜尋網路，請稍候…");
+      setSearchHint("AI 正在搜尋網路，請稍候…");
       setSearchStatus("正在送出搜尋要求…", "pending");
       const sent = sendToParent({ type: "socrates.board.search-request", requestId: searchRequestId, prompt });
       if (!sent) {
@@ -2013,10 +1502,13 @@
 
     async function requestBoardAnalysis() {
       if (analysisPending) return;
-      showAnalysisPanelTemporarily();
-      if (!window.opener || window.opener.closed) {
-        setAnalysisResult("請從 Socrates Voice AI 主頁開啟白板，才能使用目前的模型設定。", "error");
-        showStatus("找不到主頁，無法送出分析。");
+      showSidebarPanel(analysisPanel);
+      if (!requireMainPage("AI 白板分析")) {
+        setAnalysisResult("請從主頁開啟白板，以使用 AI 白板分析。", "error");
+        return;
+      }
+      if (!parentHasApiKey || !parentAnalysisSupported) {
+        setAnalysisResult(parentHasApiKey ? "請在主頁選擇支援影像輸入的白板模型。" : "請先在主頁設定 API Key。", "error");
         return;
       }
 
@@ -2043,15 +1535,26 @@
         if (analysisRequestId !== requestId) return;
         setAnalysisPending(false);
         setAnalysisResult(error instanceof Error ? error.message : "無法擷取白板畫面。", "error");
-        showAnalysisPanelTemporarily();
         showStatus("白板分析送出失敗。");
       }
     }
 
+    let followHistory = true;
+    let historyScrollTop = 0;
+    function restoreHistoryScroll() {
+      if (historyList.clientHeight) historyList.scrollTop = followHistory ? historyList.scrollHeight : historyScrollTop;
+    }
+    historyList.addEventListener("scroll", () => {
+      if (!historyList.clientHeight) return;
+      historyScrollTop = historyList.scrollTop;
+      followHistory = historyList.scrollHeight - historyScrollTop - historyList.clientHeight < 50;
+    });
+
     function renderConversationHistory(entries) {
-      const nearBottom = historyList.scrollHeight - historyList.scrollTop - historyList.clientHeight < 50;
       historyList.replaceChildren();
       if (!entries.length) {
+        followHistory = true;
+        historyScrollTop = 0;
         const empty = document.createElement("p");
         empty.className = "history-empty";
         empty.textContent = "目前還沒有對話。";
@@ -2063,7 +1566,7 @@
         article.className = `history-message ${["user", "assistant"].includes(entry.role) ? entry.role : "system"}`;
         const role = document.createElement("span");
         role.className = "history-role";
-        role.textContent = entry.source === "mode-change" ? "模式切換" : entry.source === "board" ? "白板分析" : entry.source === "guided" ? "引導思考" : entry.role === "user" ? "你" : "蘇格拉底";
+        role.textContent = entry.source === "mode-change" ? "模式切換" : entry.source === "board" ? "白板分析" : entry.source === "guided" ? "引導思考" : entry.role === "user" ? "學生" : "AI 導師";
         const text = document.createElement("p");
         text.textContent = String(entry.text || "");
         article.append(role, text);
@@ -2071,7 +1574,7 @@
           const replay = document.createElement("button");
           replay.className = "history-replay";
           replay.type = "button";
-          replay.textContent = "🔊 朗讀這段";
+          replay.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#board-reply"/></svg>朗讀這段';
           replay.setAttribute("aria-label", "使用目前角色的聲音朗讀這段 AI 回覆");
           replay.addEventListener("click", () => {
             if (!sendToParent({ type: "socrates.board.history-replay", id: entry.id })) showStatus("主頁已關閉，無法重新朗讀。");
@@ -2080,7 +1583,7 @@
         }
         historyList.append(article);
       }
-      if (nearBottom) historyList.scrollTop = historyList.scrollHeight;
+      restoreHistoryScroll();
     }
 
     function handleParentMessage(event) {
@@ -2088,21 +1591,21 @@
       if (window.location.origin !== "null" && event.origin !== window.location.origin) return;
       const message = event.data || {};
       if (message.type === "socrates.board.ready-ack") {
+        setParentConnection(true);
         interruptMode.checked = message.interruptMode === true;
-        if (message.analysisInFlight && message.analysisRequestId) {
+        if (message.analysisInFlight && message.analysisRequestId && message.analysisRequestId !== analysisRequestId) {
           analysisRequestId = String(message.analysisRequestId);
           setAnalysisPending(true);
           setAnalysisResult("模型正在閱讀白板內容，請稍候…", "pending");
-          showAnalysisPanelTemporarily();
+          if (currentPanel === historyPanel) showSidebarPanel(analysisPanel);
         }
         currentConversationMode = ["general", "guided", "socratic"].includes(message.mode) ? message.mode : "guided";
-        conversationMode.value = currentConversationMode;
+        updateModeButtons();
         const analysisSupported = message.analysisSupported !== false;
         parentHasApiKey = Boolean(message.hasApiKey);
         parentAnalysisSupported = analysisSupported;
         parentSearchConfigured = message.searchConfigured !== false;
-        analyzeBtn.disabled = analysisPending || !message.hasApiKey || !analysisSupported;
-        searchBtn.disabled = message.searchConfigured === false;
+        analyzeBtn.disabled = analysisPending;
         analysisModel.textContent = message.hasApiKey ? `模型：${message.modelId || "已設定"}` : "主頁尚未設定 API Key";
         if (!message.hasApiKey) setAnalysisResult("請先回到主頁的設定面板輸入 API Key。", "error");
         else if (!analysisSupported) setAnalysisResult("請在主頁選擇支援影像輸入的白板模型。", "error");
@@ -2130,24 +1633,28 @@
         return;
       }
       if (message.type === "socrates.board.search-started") {
-        if (message.requestId !== searchRequestId) return;
+        if (typeof message.requestId !== "string" || !message.requestId) return;
+        if (message.requestId !== searchRequestId) {
+          searchRequestId = message.requestId;
+          searchItems.replaceChildren();
+          showSidebarPanel(searchPanel);
+        }
         searchPending = true;
-        searchPanel.hidden = false;
         searchSubmit.disabled = true;
-        setSearchHint("🔎 AI 正在產生搜尋關鍵詞…");
+        setSearchHint("AI 正在產生搜尋關鍵詞…");
         setSearchStatus("AI 正在產生搜尋關鍵詞…", "pending");
         return;
       }
       if (message.type === "socrates.board.search-query") {
         if (message.requestId !== searchRequestId) return;
         searchQueryLabel.textContent = `搜尋關鍵詞：${message.query || "（未提供）"}`;
-        setSearchHint(`🔎 AI 正在搜尋：「${message.query || ""}」`);
+        setSearchHint(`AI 正在搜尋：「${message.query || ""}」`);
         setSearchStatus("正在查詢網路結果…", "pending");
         return;
       }
       if (message.type === "socrates.board.search-organizing") {
         if (message.requestId !== searchRequestId) return;
-        setSearchHint("🧠 AI 正在整理搜尋結果…");
+        setSearchHint("AI 正在整理搜尋結果…");
         setSearchStatus(`已找到 ${message.count || 0} 筆結果，AI 正在整理…`, "pending");
         return;
       }
@@ -2155,9 +1662,8 @@
         if (message.requestId !== searchRequestId) return;
         searchPending = false;
         searchSubmit.disabled = false;
-        searchPanel.hidden = false;
         searchQueryLabel.textContent = `搜尋關鍵詞：${message.query || "（未提供）"}`;
-        setSearchHint(`✓ 已整理 ${Array.isArray(message.items) ? message.items.length : 0} 筆結果，請選擇一則繼續對話。`);
+        setSearchHint(`已整理 ${Array.isArray(message.items) ? message.items.length : 0} 筆結果，請選擇一則繼續對話。`);
         setSearchStatus(`AI 已整理 ${Array.isArray(message.items) ? message.items.length : 0} 筆結果。點選卡片後，AI 會繼續對話。`, "");
         renderSearchItems(message.items);
         showStatus("AI 網路搜尋完成。");
@@ -2175,7 +1681,7 @@
         if (message.requestId !== searchRequestId) return;
         searchPending = false;
         searchSubmit.disabled = false;
-        setSearchHint("✓ AI 已根據選取的搜尋結果完成回覆。");
+        setSearchHint("AI 已根據選取的搜尋結果完成回覆。");
         setSearchStatus(message.text || "AI 已完成後續回答。", "");
         showStatus("AI 已根據搜尋結果回覆。");
         return;
@@ -2227,6 +1733,13 @@
         updateVoiceControls(String(message.state || "idle"), String(message.detail || ""));
         return;
       }
+      if (message.type === "socrates.board.interim-caption") {
+        if (currentVoiceState === "listening") {
+          liveLabel.textContent = typeof message.label === "string" && message.label ? message.label : "聽取中";
+          liveText.textContent = typeof message.text === "string" && message.text ? message.text : currentVoiceDetail;
+        }
+        return;
+      }
       if (message.requestId !== analysisRequestId) return;
       if (message.type === "socrates.board.analysis-started") {
         analysisModel.textContent = `模型：${message.modelId || "分析中"}`;
@@ -2234,7 +1747,6 @@
       } else if (message.type === "socrates.board.analysis-result") {
         setAnalysisPending(false);
         setAnalysisResult(message.text || "模型沒有回傳分析內容。");
-        showAnalysisPanelTemporarily();
         showStatus("AI 白板分析完成。");
       } else if (message.type === "socrates.board.followup-queued") {
         setAnalysisPending(false);
@@ -2258,7 +1770,6 @@
       } else if (message.type === "socrates.board.analysis-error") {
         setAnalysisPending(false);
         setAnalysisResult(message.error || "白板分析失敗。", "error");
-        showAnalysisPanelTemporarily();
         showStatus("AI 白板分析失敗。");
       }
     }
@@ -2304,23 +1815,27 @@
         localStorage.removeItem(TEACHER_GUIDE_DRAFT_KEY);
       } catch { /* ignore private mode */ }
       renderQuestionHistoryItem();
-      hideAnalysisPanel();
-      historyPanel.hidden = true;
-      historyBtn.setAttribute("aria-expanded", "false");
+      const sidebarWasOpen = !sidebar.hidden;
+      showSidebarPanel(historyPanel);
+      setSidebarOpen(sidebarWasOpen);
       renderConversationHistory([]);
-      searchPanel.hidden = true;
-      lessonPanel.hidden = true;
-      teacherGuidePanel.hidden = true;
       analysisRequestId = "";
       setAnalysisPending(false);
-      analyzeBtn.disabled = !parentHasApiKey || !parentAnalysisSupported;
-      searchBtn.disabled = !parentSearchConfigured;
-      setAnalysisResult("按下工具列的「AI 分析」後，會擷取目前白板畫面並送到模型。");
+      setAnalysisResult("按下「AI 分析白板」後，會擷取目前白板畫面並送到模型。");
       searchItems.replaceChildren();
       searchItemsData = [];
       searchPending = false;
+      searchRequestId = "";
+      searchSubmit.disabled = false;
+      searchPrompt.value = "";
+      searchQueryLabel.textContent = "輸入問題，AI 會產生搜尋關鍵詞";
+      setSearchStatus("尚未搜尋。");
+      lessonRequestId = "";
       lessonSession = null;
       lessonPending = false;
+      renderLessonSession();
+      renderTeacherGuide();
+      setLessonStatus("尚未載入講義。");
       setSearchHint("", false);
       showStatus("對話、AI 問題與白板內容已清除。API Key 保留。 ");
     }
@@ -2350,7 +1865,9 @@
         viewport.zoom = 1;
 
         if (data.settings) {
-          if (["#dc2626", "#1d4ed8", "#15803d"].includes(String(data.settings.color || "").toLowerCase())) {
+          if ([2, 4, 8].includes(data.settings.width)) strokeWidth = data.settings.width;
+          penWidth.value = String(strokeWidth);
+          if ([DEFAULT_STROKE_COLOR, "#dc2626", "#1d4ed8", "#15803d"].includes(String(data.settings.color || "").toLowerCase())) {
             strokeColor = String(data.settings.color).toLowerCase();
           }
 
@@ -3049,7 +2566,7 @@
           id: newId("stroke"),
           type: activeTool === "pen" ? "freehand" : "eraser",
           color: strokeColor,
-          width: DEFAULT_STROKE_WIDTH,
+          width: strokeWidth,
           points: [world]
         };
         requestRedraw();
@@ -3061,7 +2578,7 @@
           id: newId("stroke"),
           type: activeTool,
           color: strokeColor,
-          width: DEFAULT_STROKE_WIDTH,
+          width: strokeWidth,
           start: world,
           end: world
         };
@@ -3223,7 +2740,7 @@
 
     function preventAppGesture(event) {
       if (isEditingTextInput(event.target)) return;
-      if (event.target.closest && event.target.closest("#app")) {
+      if (event.target === canvas) {
         event.preventDefault();
       }
     }
@@ -3333,13 +2850,9 @@
       showStatus(smoothStrokes ? "筆跡平滑已開啟。" : "筆跡平滑已關閉。");
     });
 
-    whiteboardToolsToggle.addEventListener("click", () => {
-      const isOpening = whiteboardDrawingTools.hidden;
-      whiteboardDrawingTools.hidden = !isOpening;
-      whiteboardTools.hidden = !isOpening;
-      whiteboardToolsToggle.setAttribute("aria-expanded", String(isOpening));
-      whiteboardToolsToggle.textContent = isOpening ? "⚙ 收起白板" : "⚙ 啟用白板";
-      whiteboardToolsToggle.setAttribute("aria-label", isOpening ? "收起白板" : "啟用白板");
+    penWidth.addEventListener("change", () => {
+      strokeWidth = Number(penWidth.value);
+      scheduleAutosave();
     });
 
     undoBtn.addEventListener("click", undoLastAction);
@@ -3388,9 +2901,18 @@
       }
     });
 
-    conversationMode.addEventListener("change", () => {
-      currentConversationMode = ["general", "guided"].includes(conversationMode.value) ? conversationMode.value : "socratic";
-      conversationMode.value = currentConversationMode;
+    function updateModeButtons() {
+      for (const button of conversationMode.querySelectorAll("[data-mode]")) {
+        button.setAttribute("aria-pressed", String(button.dataset.mode === currentConversationMode));
+      }
+    }
+
+    conversationMode.addEventListener("click", (event) => {
+      const button = event.target.closest("[data-mode]");
+      if (!button || button.dataset.mode === currentConversationMode) return;
+      currentConversationMode = button.dataset.mode;
+      updateModeButtons();
+      if (!requireMainPage("同步對話模式")) return;
       sendToParent({ type: "socrates.board.mode-change", mode: currentConversationMode });
       showStatus(currentConversationMode === "general" ? "已切換一般模式。" : currentConversationMode === "guided" ? "已切換引導思考／釐清模式。" : "已切換蘇格拉底模式。 ");
     });
@@ -3427,19 +2949,25 @@
     });
 
     historyBtn.addEventListener("click", () => {
-      historyPanel.hidden = !historyPanel.hidden;
-      historyBtn.setAttribute("aria-expanded", String(!historyPanel.hidden));
-      if (!historyPanel.hidden) historyList.scrollTop = historyList.scrollHeight;
+      setSidebarOpen(sidebar.hidden);
+      if (!sidebar.hidden && currentPanel === historyPanel) restoreHistoryScroll();
     });
     historyClose.addEventListener("click", () => {
-      historyPanel.hidden = true;
-      historyBtn.setAttribute("aria-expanded", "false");
+      setSidebarOpen(false);
       historyBtn.focus();
     });
+    showCaptionsBtn.addEventListener("click", closeSidebarPanel);
+    showAnalysisBtn.addEventListener("click", () => {
+      showSidebarPanel(analysisPanel);
+      analysisPrompt.focus();
+    });
     analyzeBtn.addEventListener("click", requestBoardAnalysis);
-    analysisClose.addEventListener("click", hideAnalysisPanel);
+    analysisClose.addEventListener("click", closeSidebarPanel);
     searchBtn.addEventListener("click", () => {
-      searchPanel.hidden = false;
+      showSidebarPanel(searchPanel);
+      if (!requireMainPage("網路搜尋")) {
+        setSearchStatus("請從主頁開啟白板，以使用網路搜尋。", "error");
+      }
       searchPrompt.focus();
     });
     searchSubmit.addEventListener("click", requestSearch);
@@ -3450,13 +2978,14 @@
       }
     });
     searchClose.addEventListener("click", () => {
-      searchPanel.hidden = true;
+      closeSidebarPanel();
       if (!searchPending) setSearchHint("", false);
     });
     function openLessonPanel() {
-      lessonPanel.hidden = false;
+      showSidebarPanel(lessonPanel);
       renderLessonSession();
-      lessonFileInput.focus();
+      if (requireMainPage("講義討論")) lessonFileInput.focus();
+      else setLessonStatus("請從主頁開啟白板，以整理講義並開始討論。", "error");
     }
     function openLinkedLesson() {
       if (location.hash !== "#lesson") return;
@@ -3465,21 +2994,19 @@
     }
     lessonBtn.addEventListener("click", openLessonPanel);
     window.addEventListener("hashchange", openLinkedLesson);
-    openLinkedLesson();
-    lessonClose.addEventListener("click", () => {
-      lessonPanel.hidden = true;
-    });
+    window.addEventListener("load", openLinkedLesson, { once: true });
+    lessonClose.addEventListener("click", closeSidebarPanel);
     lessonFileInput.addEventListener("change", handleLessonFiles);
     lessonGenerateBtn.addEventListener("click", requestLessonTopics);
     lessonStartBtn.addEventListener("click", startLesson);
     lessonEndBtn.addEventListener("click", endLesson);
     lessonClearBtn.addEventListener("click", clearLesson);
     teacherGuideBtn.addEventListener("click", () => {
-      teacherGuidePanel.hidden = false;
+      showSidebarPanel(teacherGuidePanel);
       renderTeacherGuide();
       teacherGuidePanel.querySelector("[data-guide]")?.focus();
     });
-    teacherGuideClose.addEventListener("click", () => { teacherGuidePanel.hidden = true; });
+    teacherGuideClose.addEventListener("click", closeSidebarPanel);
     teacherGuideSaveBtn.addEventListener("click", saveTeacherGuide);
     teacherGuidePanel.addEventListener("change", updateTeacherGuidePreview);
     teacherGuideCustom.addEventListener("input", updateTeacherGuidePreview);
@@ -3490,6 +3017,7 @@
       }
     });
     voiceToggleButton.addEventListener("click", () => {
+      if (!requireMainPage("語音互動")) return;
       const interruptible = voiceToggleButton.dataset.interruptible === "true";
       sendToParent({ type: interruptible ? "socrates.board.voice-stop-request" : "socrates.board.voice-start-request" });
     });
@@ -3499,17 +3027,20 @@
       questionHistoryIndex -= 1;
       renderQuestionHistoryItem();
       questionLayer.hidden = false;
+      questionEmpty.hidden = true;
     });
     questionNext.addEventListener("click", () => {
       if (questionHistoryIndex >= questionHistory.length - 1) return;
       questionHistoryIndex += 1;
       renderQuestionHistoryItem();
       questionLayer.hidden = false;
+      questionEmpty.hidden = true;
     });
     updateVoiceControls("idle");
     renderQuestionHistoryItem();
     questionLayerClose.addEventListener("click", () => {
       questionLayer.hidden = true;
+      questionEmpty.hidden = false;
     });
     window.addEventListener("message", handleParentMessage);
     window.addEventListener("beforeunload", () => {
@@ -3531,6 +3062,7 @@
 
     });
 
+    new ResizeObserver(resizeCanvas).observe(canvasFrame);
     window.addEventListener("resize", resizeCanvas);
     window.addEventListener("pagehide", () => {
       confirmStickyEdit();
@@ -3651,13 +3183,17 @@
     updateActiveSwatch();
     updateActiveStickySwatch();
     updateUndoButton();
-    if (window.opener && !window.opener.closed) {
-      sendToParent({ type: "socrates.board.ready", version: "1.0" });
-    } else {
-      analyzeBtn.disabled = true;
-      searchBtn.disabled = true;
-      analysisModel.textContent = "請從主頁開啟白板";
-      setSearchStatus("請從 Socrates Voice AI 主頁開啟白板。", "error");
+    if (matchMedia("(max-width: 768px)").matches && currentPanel === historyPanel) setSidebarOpen(false);
+    sendToParent({ type: "socrates.board.ready", version: "1.0" });
+    if (window.opener) {
+      const connectionTimer = setInterval(() => {
+        if (!window.opener || window.opener.closed) {
+          clearInterval(connectionTimer);
+          setParentConnection(false);
+          setAnalysisPending(false);
+          updateVoiceControls("idle", "主頁已關閉，請重新從主頁開啟白板。");
+        }
+      }, 1500);
     }
   </script>
 </body>

@@ -49,13 +49,13 @@ function element(tag) {
 test('board history shows all entries safely and replays only assistant entries', () => {
   const historyList = element('div'), sent = []
   const context = vm.createContext({ historyList, document: { createElement: element }, sendToParent: message => { sent.push(message); return true } })
-  vm.runInContext(part(board, 'function renderConversationHistory(', '\n    function handleParentMessage('), context)
+  vm.runInContext(part(board, 'let followHistory = true;', '\n    function handleParentMessage('), context)
   context.renderConversationHistory([{ id: 1, role: 'user', text: '<b>你好</b>' }, { id: 2, role: 'assistant', text: '這是回覆。' }])
   assert.equal(historyList.children.length, 2)
   assert.equal(historyList.children[0].children[1].textContent, '<b>你好</b>')
   assert.equal(historyList.children[0].children.length, 2)
   const replay = historyList.children[1].children[2]
-  assert.equal(replay.textContent, '🔊 朗讀這段')
+  assert.match(replay.innerHTML, /#board-reply.*朗讀這段/)
   replay.click()
   assert.equal(sent[0].type, 'socrates.board.history-replay')
   assert.equal(sent[0].id, 2)
