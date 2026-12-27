@@ -155,6 +155,15 @@ function postBoardMessage(message) {
   return true
 }
 
+function syncBoardInterimCaption() {
+  if (state.state !== STATES.LISTENING) return
+  postBoardMessage({
+    type: 'socrates.board.interim-caption',
+    label: el.interimLabel.textContent || '',
+    text: el.interim.textContent || '',
+  })
+}
+
 function notifyBoardSettings() {
   const board = config('board'), search = config('search')
   postBoardMessage({ type: 'socrates.board.ready-ack', modelId: board.modelId, provider: board.provider, mode: settings.mode, hasApiKey: Boolean(board.apiKey.trim() && board.modelId.trim()), analysisSupported: true, searchConfigured: Boolean(search.apiKey.trim() && search.modelId.trim() && settings.searchApiKey.trim() && settings.searchEngineId.trim()), interruptMode: settings.interruptMode, analysisInFlight: boardAnalysisInFlight, analysisRequestId: boardAnalysisRequestId })
@@ -491,6 +500,7 @@ function handleBoardMessage(event) {
   if (message.type === 'socrates.board.ready') {
     boardWindow = event.source
     notifyBoardSettings()
+    syncBoardInterimCaption()
     syncBoardQuestion()
     renderConversation()
     if (pendingSearchPrompt) {
@@ -1545,3 +1555,7 @@ renderConnection()
 
 
 if (new URLSearchParams(location.search).get('hologram') === '1') hologram.setActive(true)
+const interimCaptionObserver = new MutationObserver(syncBoardInterimCaption)
+for (const node of [el.interimLabel, el.interim]) {
+  interimCaptionObserver.observe(node, { childList: true, characterData: true, subtree: true })
+}
