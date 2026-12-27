@@ -7,8 +7,8 @@
   <title>長庚大學｜互動白板</title>
   <link rel="stylesheet" href="./css/app.css?v=cgu-orange">
   <style>
-    :root { --board-selection:var(--brand-strong); --board-selection-fill:rgba(243, 152, 0, .14); }
-    #app { height:100dvh; display:grid; grid-template-rows:auto auto minmax(0,1fr); gap:10px; padding:12px; }
+    :root { --board-grid:#f3eee8; --board-grid-axis:#eae1d7; --board-selection:var(--brand-strong); --board-selection-fill:rgba(243, 152, 0, .14); }
+    #app { height:100dvh; display:grid; grid-template-rows:auto auto minmax(0,1fr); gap:10px; padding:clamp(8px,1.2vw,18px); }
     button, summary { -webkit-tap-highlight-color:transparent; }
     #app button, .more summary { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:36px; padding:6px 10px; border:1px solid var(--border); border-radius:10px; background:white; color:var(--ink); font-weight:650; white-space:nowrap; }
     #app button:not(:disabled):hover, .more summary:hover { background:var(--brand-soft); border-color:var(--brand-soft-border); }
@@ -20,31 +20,40 @@
     #app button.icon-button { padding:6px; min-width:36px; }
     .icon { width:17px; height:17px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
     .board-topbar, .draw-tools, .drawing-area, .sidebar { background:var(--panel); border:1px solid var(--border); border-radius:16px; min-width:0; }
-    .board-topbar { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:8px 10px; box-shadow:var(--shadow); }
+    .board-topbar { display:grid; grid-template-columns:minmax(max-content,1fr) auto minmax(max-content,1fr); align-items:center; gap:12px; padding:7px 10px; border-radius:20px; background:color-mix(in srgb,var(--panel) 86%,transparent); box-shadow:0 5px 18px #5c36100b; }
+    #app .top-actions button, .more summary { border-radius:999px; }
+    #app:has(#lessonPanel:not([hidden])) #lessonBtn,
+    #app:has(#searchPanel:not([hidden])) #searchBtn,
+    #app:has(#teacherGuidePanel:not([hidden])) #teacherGuideBtn { background:var(--brand-soft); border-color:var(--brand-soft-border); color:var(--brand-strong); }
     .board-brand, .top-actions, .mode-switch, .panel-heading, .history-heading, .question-layer-heading, .question-layer-nav, .tool-group { display:flex; align-items:center; gap:6px; }
-    .board-brand { flex-wrap:wrap; }
+    .board-brand { gap:8px; }
+    .board-brand .brand-mark { width:32px; height:32px; border-radius:10px; flex:none; }
+    .board-brand .brand-mark .icon { width:20px; height:20px; }
+    .brand-text { display:grid; justify-items:start; gap:3px; }
     .board-brand h1 { margin:0; font-size:1rem; line-height:1.2; white-space:nowrap; }
-    .connection { display:inline-flex; align-items:center; gap:5px; padding:4px 7px; border-radius:999px; background:var(--brand-soft); color:var(--gold); font-size:.73rem; white-space:nowrap; font-weight:700; }
+    .connection { display:inline-flex; align-items:center; gap:5px; padding:4px 7px; border-radius:999px; background:var(--bg); color:var(--gold); font-size:.7rem; white-space:nowrap; font-weight:700; }
     .connection[data-connected="true"] { background:var(--state-listening-soft); color:var(--state-listening); }
     .connection::before, #voiceStatus::before { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; flex:none; }
     .mode-switch { padding:3px; border:1px solid var(--border); border-radius:999px; background:var(--paper-warm); flex:none; gap:2px; }
     #app .mode-switch button { background:transparent; border-color:transparent; border-radius:999px; font-size:.82rem; min-height:30px; padding:4px 8px; }
     #app .mode-switch button[aria-pressed="true"] { background:var(--brand-soft); color:var(--brand-strong); }
-    .top-actions { flex-wrap:wrap; justify-content:flex-end; }
+    .top-actions { justify-content:flex-end; }
     .top-actions button, .more summary { font-size:.82rem; }
     .more { position:relative; }
     .more summary { cursor:pointer; list-style:none; }
     .more summary::-webkit-details-marker { display:none; }
     .more-items { position:absolute; right:0; top:calc(100% + 6px); z-index:10; min-width:max-content; display:grid; gap:5px; padding:7px; border:1px solid var(--border); background:white; box-shadow:var(--shadow); border-radius:12px; }
     #app .more-items button { justify-content:flex-start; }
-    #clearConversationBtn { margin-top:4px; }
+    .more-reset { border-top:1px solid var(--border); margin-top:4px; padding-top:8px; }
+    #clearConversationBtn { width:100%; }
     .connection-note { grid-row:2; padding:6px 11px; border-radius:10px; background:var(--brand-soft); color:var(--gold); font-size:.83rem; }
     .connection-note a { margin-inline-start:6px; font-weight:700; }
     .workspace { --sidebar-width:clamp(340px,27vw,380px); grid-row:3; display:grid; grid-template: minmax(0,1fr) / auto minmax(0,1fr) var(--sidebar-width); min-height:0; gap:10px; }
     .workspace[data-sidebar-open="false"] { grid-template-columns:auto minmax(0,1fr); }
-    .draw-tools { display:flex; flex-direction:column; align-items:center; gap:8px; padding:6px; overflow:auto; }
+    .draw-tools { display:flex; flex-direction:column; align-items:center; gap:8px; padding:6px; overflow:auto; scrollbar-width:thin; align-self:start; max-height:100%; box-shadow:0 5px 18px #5c36100b; }
     .draw-tools .tool-group { flex-direction:column; gap:4px; }
     .draw-tools .tool-group + .tool-group { border-top:1px solid var(--border); padding-top:8px; }
+    #app .draw-tools button.active { box-shadow:inset 0 0 0 1px var(--brand-soft-border); }
     #app button.color-swatch { padding:0; min-height:24px; width:24px; border:3px solid white; border-radius:50%; background:var(--swatch-color); box-shadow:0 0 0 1px var(--border); }
     #app button.color-swatch.active { box-shadow:0 0 0 2px var(--brand-strong); }
     .pen-width { display:grid; gap:3px; text-align:center; color:var(--muted); font-size:.7rem; }
@@ -57,34 +66,43 @@
       cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4m12-8 4 4-4 4' fill='none' stroke='%23fff' stroke-width='4'/%3E%3Cpath d='M12 2v20M2 12h20M8 6l4-4 4 4M8 18l4 4 4-4M6 8l-4 4 4 4m12-8 4 4-4 4' fill='none' stroke='%231b2722' stroke-width='2'/%3E%3C/svg%3E") 12 12, move;
     }
 
+    #aiAnnotationLayer { position:absolute; inset:0; pointer-events:none; }
     .canvas-guide { position:absolute; inset:0; display:grid; place-content:center; padding:24px; text-align:center; pointer-events:none; color:var(--muted); }
-    .canvas-guide strong { font-size:1.05rem; color:var(--gold); }
+    .canvas-guide strong { font-size:1.05rem; color:var(--muted); }
     .canvas-guide span { font-size:.83rem; margin-top:5px; }
     #stickyEditor { position:absolute; z-index:2; display:none; resize:none; }
-    #voiceControls { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:7px; justify-self:center; position:relative; margin:5px 8px 8px; padding:6px; border:1px solid var(--border); border-radius:20px; background:white; box-shadow:var(--shadow); }
-    #voiceStatus { display:inline-flex; align-items:center; gap:6px; padding-inline:4px; font-size:.8rem; color:var(--muted); font-weight:700; }
-    #voiceStatus[data-state="listening"] { color:var(--state-listening); }
-    #voiceStatus[data-state="speaking"] { color:var(--state-speaking); }
-    #voiceStatus[data-state="thinking"], #voiceStatus[data-state="analyzing"] { color:var(--gold); }
-    #voiceStatus[data-state="error"] { color:var(--danger); }
-    .interrupt-mode { display:inline-flex; align-items:center; gap:4px; font-size:.8rem; white-space:nowrap; }
-    #status { position:absolute; bottom:12px; left:50%; transform:translateX(-50%); z-index:4; max-width:calc(100% - 16px); width:max-content; padding:7px 12px; color:white; background:var(--ink); border-radius:10px; font-size:.83rem; opacity:0; pointer-events:none; }
+    #voiceControls { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:7px; justify-self:center; position:relative; margin:6px 8px 10px; padding:6px; border:1px solid var(--border); border-radius:24px; background:var(--panel); box-shadow:var(--shadow); }
+    #app #voiceControls button { border-radius:999px; }
+    #app #voiceToggleButton { min-height:42px; padding-inline:14px; }
+    #app #voiceToggleButton[aria-pressed="true"] { color:white; }
+    #voiceStatus, .live-caption { --voice-ink:var(--muted); --voice-surface:var(--bg); }
+    #voiceStatus { display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:999px; font-size:.8rem; color:var(--voice-ink); background:var(--voice-surface); font-weight:700; }
+    #voiceStatus[data-state="listening"], #app:has(#voiceStatus[data-state="listening"]) .live-caption { --voice-ink:var(--state-listening); --voice-surface:var(--state-listening-soft); }
+    #voiceStatus[data-state="speaking"], #app:has(#voiceStatus[data-state="speaking"]) .live-caption { --voice-ink:var(--state-speaking); --voice-surface:var(--state-speaking-soft); }
+    #voiceStatus:is([data-state="thinking"],[data-state="analyzing"]), #app:has(#voiceStatus:is([data-state="thinking"],[data-state="analyzing"])) .live-caption { --voice-ink:var(--gold); --voice-surface:var(--state-thinking-soft); }
+    #voiceStatus:is([data-state="thinking"],[data-state="analyzing"])::before { background:var(--state-thinking); }
+    #voiceStatus[data-state="error"], #app:has(#voiceStatus[data-state="error"]) .live-caption { --voice-ink:var(--danger); --voice-surface:var(--danger-soft); border-color:var(--danger-border); }
+    #voiceStatus[data-state="error"] { border:1px solid var(--danger-border); }
+    .interrupt-mode { display:inline-flex; align-items:center; gap:5px; font-size:.8rem; white-space:nowrap; padding-inline:3px; }
+    .interrupt-mode input { width:1rem; height:1rem; margin:0; }
+    #status { position:absolute; bottom:16px; left:50%; transform:translateX(-50%); z-index:4; max-width:calc(100% - 16px); width:max-content; padding:7px 12px; color:white; background:var(--ink); border-radius:10px; font-size:.83rem; opacity:0; pointer-events:none; }
     #status.visible { opacity:1; }
     .sidebar { display:grid; grid-template-rows:auto minmax(0,1fr) auto; gap:0; overflow:hidden; }
     .sidebar-head { display:flex; justify-content:space-between; align-items:center; gap:6px; padding:8px 10px; border-bottom:1px solid var(--border); }
     .sidebar-head-actions { display:flex; gap:4px; }
     .sidebar-head h2 { margin:0; font-size:1rem; }
+    .sidebar-head h2::before { content:""; display:inline-block; width:4px; height:.85em; margin-inline-end:7px; border-radius:3px; background:var(--brand); }
     .sidebar-content { min-height:0; display:grid; }
     .sidebar-content > section { min-height:0; min-width:0; padding:12px; overflow:auto; overflow-wrap:anywhere; }
     #historyPanel { display:flex; flex-direction:column; padding:0; overflow:hidden; }
-    .question-slot { padding:10px 10px 0; max-height:44%; overflow:auto; }
+    .question-slot { padding:10px 12px 0; max-height:44%; overflow:auto; }
     .history-heading { justify-content:space-between; padding:8px 10px; }
-    .history-list { flex:1; min-height:0; overflow:auto; padding:0 10px 10px; }
+    .history-list { flex:1; min-height:0; overflow:auto; padding:3px 12px 10px; }
     .history-message { margin:0 0 8px; padding:8px 10px; background:white; border:1px solid var(--border); border-radius:13px; }
     .history-message.user { margin-left:16px; background:var(--brand-soft); border-color:var(--brand-soft-border); }
-    .history-message.assistant { margin-right:16px; }
+    .history-message.assistant { margin-right:16px; border-inline-start:3px solid var(--brand); }
     .history-role, .history-empty, .question-empty, .panel-heading small { color:var(--muted); font-size:.82rem; }
-    .history-message p { margin:4px 0; white-space:pre-wrap; }
+    .history-message p { margin:4px 0; font-size:.98rem; line-height:1.6; white-space:pre-wrap; }
     #app .history-replay { margin-top:4px; font-size:.78rem; min-height:30px; }
     #questionLayer { padding:8px; border:1px solid var(--brand-soft-border); border-radius:12px; background:var(--brand-soft); }
     .question-empty { margin:0; }
@@ -92,12 +110,12 @@
     .question-layer-label, .question-layer-option-label { color:var(--gold); font-weight:700; }
     #app .question-layer-nav button { min-height:29px; padding:3px 6px; font-size:.73rem; }
     #questionLayerText, .question-layer-summary, .question-layer-items, #questionLayerOptions { margin:6px 0 0; white-space:pre-wrap; }
-    #questionLayerText { font-weight:650; }
+    #questionLayerText { font-size:1.08rem; line-height:1.5; font-weight:700; }
     .question-layer-items, #questionLayerOptions { padding-inline-start:20px; }
     .question-layer-option-label { margin-inline-end:5px; }
-    .live-caption { display:grid; gap:2px; padding:8px 10px; background:var(--bg); border-top:1px solid var(--border); font-size:.82rem; overflow-wrap:anywhere; max-height:100px; overflow:auto; }
-    .live-caption strong { color:var(--brand-strong); }
-    .live-caption span { color:var(--muted); }
+    .live-caption { display:grid; gap:2px; padding:9px 12px; background:var(--voice-surface); border-top:1px solid var(--border); font-size:.87rem; overflow-wrap:anywhere; max-height:100px; overflow:auto; }
+    .live-caption strong { color:var(--voice-ink); }
+    .live-caption span { color:var(--ink); }
     .panel-heading { justify-content:space-between; align-items:flex-start; margin-bottom:8px; }
     .panel-heading small { display:block; margin-top:3px; }
     .panel-heading strong { font-size:1rem; }
@@ -125,33 +143,42 @@
     }
     @media (max-width: 768px) {
       #app { padding:6px; gap:6px; }
-      .board-topbar { flex-wrap:wrap; padding:6px; }
-      .board-brand { flex:1; }
-      .top-actions { width:100%; justify-content:space-between; gap:3px; }
+      .board-topbar { grid-template-columns:minmax(0,1fr) auto; padding:6px; }
+      .mode-switch { grid-column:1 / -1; grid-row:2; justify-self:center; }
+      .top-actions { justify-content:flex-end; gap:4px; }
+      .board-brand h1 { font-size:.88rem; }
+      .board-brand .brand-mark { width:28px; height:28px; }
+      #app .top-actions > button { min-width:32px; }
+      .top-actions > button > span { display:none; }
       #app .top-actions button, .more summary { min-height:32px; padding:4px 5px; font-size:.75rem; }
       #app .mode-switch button { font-size:.73rem; padding:3px 5px; }
       .workspace, .workspace[data-sidebar-open="false"] { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto auto; gap:5px; }
       .drawing-area { grid-row:1; }
-      .draw-tools { grid-row:2; flex-direction:row; justify-content:safe center; padding:3px; gap:5px; }
+      .draw-tools { grid-row:2; flex-direction:row; justify-content:center; flex-wrap:wrap; padding:3px; gap:4px; }
       .draw-tools .tool-group { flex-direction:row; gap:3px; flex:none; }
       .draw-tools .tool-group + .tool-group { border-top:0; border-left:1px solid var(--border); padding:0 0 0 5px; }
       #app .draw-tools .icon-button { width:29px; min-width:29px; min-height:33px; padding:4px; }
       #app .draw-tools .color-swatch { width:19px; min-height:19px; }
       .pen-width { font-size:.65rem; }
-      .sidebar { grid-row:3; height:min(36dvh, 310px); border-radius:14px; }
+      .sidebar { grid-row:3; height:min(34dvh, 300px); border-radius:18px 18px 12px 12px; box-shadow:0 -4px 16px #5c36100d; }
       #voiceControls { gap:4px; padding:4px; margin:3px 3px 5px; }
       #app #voiceControls button { font-size:.76rem; padding:4px 6px; min-height:34px; }
       .interrupt-mode, #voiceStatus { font-size:.73rem; }
+      #app #voiceToggleButton { min-height:38px; padding-inline:9px; }
+      .canvas-guide { padding:14px; }
     }
 
   </style>
+</head>
 <body>
   <svg width="0" height="0" aria-hidden="true" style="position:absolute">
+    <symbol id="board-cap" viewBox="0 0 24 24"><path d="m2 10 10-5 10 5-10 5zm4 2v5c4 3 8 3 12 0v-5m4-2v6"/></symbol>
     <symbol id="board-pen" viewBox="0 0 24 24"><path d="m16 3 5 5M4 20l4-1L21 6l-3-3L5 16z"/></symbol>
     <symbol id="board-erase" viewBox="0 0 24 24"><path d="m4 13 9-9a2 2 0 0 1 3 0l4 4a2 2 0 0 1 0 3l-9 9H7l-3-3a3 3 0 0 1 0-4zm4-4 7 7m-4 4h10"/></symbol>
     <symbol id="board-select" viewBox="0 0 24 24"><path d="m5 3 14 10-7 1-3 6z"/></symbol>
     <symbol id="board-smooth" viewBox="0 0 24 24"><path d="M3 16c4 0 4-8 9-8s5 8 9 8"/></symbol>
     <symbol id="board-undo" viewBox="0 0 24 24"><path d="M8 7 3 12l5 5M3 12h12a5 5 0 0 1 5 5"/></symbol>
+    <symbol id="board-redo" viewBox="0 0 24 24"><path d="m16 7 5 5-5 5m5-5H9a5 5 0 0 0-5 5"/></symbol>
     <symbol id="board-trash" viewBox="0 0 24 24"><path d="M3 6h18m-16 0 1 15h12l1-15M9 6V3h6v3m-5 4v7m4-7v7"/></symbol>
     <symbol id="board-out" viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M4 16v5h16v-5"/></symbol>
     <symbol id="board-in" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M4 16v5h16v-5"/></symbol>
@@ -168,29 +195,31 @@
   </svg>
   <main id="app" aria-label="互動白板">
     <header class="board-topbar">
-      <div class="board-brand"><h1>長庚大學 · 互動白板</h1><span id="boardConnection" class="connection" role="status">未連線主頁</span></div>
+      <div class="board-brand">
+        <span class="brand-mark"><svg class="icon" aria-hidden="true"><use href="#board-cap"/></svg></span>
+        <div class="brand-text"><h1>長庚大學｜互動白板</h1><span id="boardConnection" class="connection" role="status">未連線主頁</span></div>
+      </div>
       <div id="conversationMode" class="mode-switch" role="group" aria-label="AI 對話模式">
-        <button type="button" data-mode="general" aria-pressed="false">一般</button>
-        <button type="button" data-mode="socratic" aria-pressed="false">蘇格拉底</button>
+        <button type="button" data-mode="general" aria-pressed="false">一般對話</button>
+        <button type="button" data-mode="socratic" aria-pressed="false">蘇格拉底引導</button>
         <button type="button" data-mode="guided" aria-pressed="true">引導思考</button>
       </div>
       <div class="top-actions">
-        <button id="lessonBtn" type="button" aria-controls="lessonPanel" title="課程講義"><svg class="icon" aria-hidden="true"><use href="#board-book"/></svg><span>課程講義</span></button>
-        <button id="searchBtn" type="button" aria-controls="searchPanel" title="網路搜尋"><svg class="icon" aria-hidden="true"><use href="#board-search"/></svg><span>網路搜尋</span></button>
-        <button id="teacherGuideBtn" type="button" aria-controls="teacherGuidePanel" title="教師指引"><svg class="icon" aria-hidden="true"><use href="#board-guide"/></svg><span>教師指引</span></button>
+        <button id="lessonBtn" type="button" aria-label="課程講義" aria-controls="lessonPanel" title="課程講義"><svg class="icon" aria-hidden="true"><use href="#board-book"/></svg><span>課程講義</span></button>
+        <button id="searchBtn" type="button" aria-label="網路搜尋" aria-controls="searchPanel" title="網路搜尋"><svg class="icon" aria-hidden="true"><use href="#board-search"/></svg><span>網路搜尋</span></button>
+        <button id="teacherGuideBtn" type="button" aria-label="教師指引" aria-controls="teacherGuidePanel" title="教師指引"><svg class="icon" aria-hidden="true"><use href="#board-guide"/></svg><span>教師指引</span></button>
         <details class="more" id="moreMenu">
           <summary><svg class="icon" aria-hidden="true"><use href="#board-more"/></svg>更多</summary>
           <div class="more-items">
             <button id="exportPngBtn" type="button"  title="匯出 PNG"><svg class="icon" aria-hidden="true"><use href="#board-out"/></svg><span>匯出 PNG</span></button>
             <button id="exportJsonBtn" type="button"  title="匯出 JSON"><svg class="icon" aria-hidden="true"><use href="#board-out"/></svg><span>匯出 JSON</span></button>
             <button id="importJsonBtn" type="button"  title="匯入 JSON"><svg class="icon" aria-hidden="true"><use href="#board-in"/></svg><span>匯入 JSON</span></button>
-            <button id="clearConversationBtn" type="button" class="danger" title="重設課堂與白板"><svg class="icon" aria-hidden="true"><use href="#board-trash"/></svg><span>重設課堂與白板</span></button>
+            <div class="more-reset"><button id="clearConversationBtn" type="button" class="danger" title="重設課堂與白板"><svg class="icon" aria-hidden="true"><use href="#board-trash"/></svg><span>重設課堂與白板</span></button></div>
           </div>
         </details>
-        <button id="historyBtn" type="button" aria-controls="boardSidebar" aria-expanded="true" title="側欄"><svg class="icon" aria-hidden="true"><use href="#board-panel"/></svg><span>側欄</span></button>
       </div>
     </header>
-    <div class="connection-note" id="connectionNote">請從主頁開啟白板，以使用語音、AI 分析、搜尋與講義討論。<a href="./index.html">返回主頁</a></div>
+    <div class="connection-note" id="connectionNote">目前可離線繪圖與匯出。請從 AI 互動導師主頁開啟白板，以使用語音、AI 分析、搜尋與講義討論。<a href="./index.html">返回主頁</a></div>
     <div class="workspace" id="workspace" data-sidebar-open="true">
       <div id="toolbar" class="draw-tools" role="toolbar" aria-label="繪圖工具">
         <div class="tool-group" role="group" aria-label="繪圖工具">
@@ -208,6 +237,7 @@
         <div class="tool-group" role="group" aria-label="繪圖編輯">
           <button id="smoothToggleBtn" type="button" class="icon-button active" aria-pressed="true" title="筆跡平滑" aria-label="筆跡平滑"><svg class="icon" aria-hidden="true"><use href="#board-smooth"/></svg></button>
           <button id="undoBtn" type="button" class="icon-button" disabled title="復原" aria-label="復原"><svg class="icon" aria-hidden="true"><use href="#board-undo"/></svg></button>
+          <button id="redoBtn" type="button" class="icon-button" disabled title="重做（Ctrl／⌘ + Shift + Z）" aria-label="重做"><svg class="icon" aria-hidden="true"><use href="#board-redo"/></svg></button>
           <button id="deleteSelectedBtn" type="button" class="icon-button danger" disabled title="刪除所選" aria-label="刪除所選"><svg class="icon" aria-hidden="true"><use href="#board-close"/></svg></button>
           <button id="clearBtn" type="button" class="icon-button danger" title="清除白板" aria-label="清除白板"><svg class="icon" aria-hidden="true"><use href="#board-trash"/></svg></button>
         </div>
@@ -215,6 +245,7 @@
       <section class="drawing-area" aria-label="白板畫布區">
         <div class="canvas-frame" id="canvasFrame">
           <canvas id="board" aria-label="繪圖畫布"></canvas>
+          <div id="aiAnnotationLayer" aria-hidden="true"></div>
           <div class="canvas-guide" id="canvasGuide"><strong>在白板上書寫或作圖</strong><span>完成後，可以開始說話或請 AI 分析白板。</span></div>
           <textarea id="stickyEditor" aria-label="便條內容"></textarea>
           <div id="status" role="status" aria-live="polite"></div>
@@ -224,6 +255,7 @@
           <button id="voiceToggleButton" type="button" class="primary" aria-pressed="false" title="開始說話"><svg class="icon" aria-hidden="true"><use href="#board-mic"/></svg><span>開始說話</span></button>
           <label class="interrupt-mode" title="AI 朗讀時可直接開口插話"><input id="interruptMode" type="checkbox" aria-description="AI 朗讀時可直接開口插話">允許打斷</label>
           <button id="analyzeBtn" type="button" class="secondary" aria-controls="analysisPanel" title="AI 分析白板"><svg class="icon" aria-hidden="true"><use href="#board-spark"/></svg><span>AI 分析白板</span></button>
+          <button id="historyBtn" type="button" aria-controls="boardSidebar" aria-expanded="true" title="收合／展開字幕側欄" aria-label="收合／展開字幕側欄"><svg class="icon" aria-hidden="true"><use href="#board-panel"/></svg><span>字幕</span></button>
         </div>
       </section>
       <aside class="sidebar" id="boardSidebar" aria-label="字幕與 AI 對話">
@@ -335,6 +367,7 @@
     const penWidth = document.getElementById("penWidth");
     const smoothToggleBtn = document.getElementById("smoothToggleBtn");
     const undoBtn = document.getElementById("undoBtn");
+    const redoBtn = document.getElementById("redoBtn");
     const deleteSelectedBtn = document.getElementById("deleteSelectedBtn");
     const clearBtn = document.getElementById("clearBtn");
     const exportPngBtn = document.getElementById("exportPngBtn");
@@ -414,6 +447,8 @@
     const boardPalette = getComputedStyle(document.documentElement);
     const boardSelectionColor = boardPalette.getPropertyValue("--board-selection").trim();
     const boardSelectionFill = boardPalette.getPropertyValue("--board-selection-fill").trim();
+    const boardGridColor = boardPalette.getPropertyValue("--board-grid").trim();
+    const boardGridAxisColor = boardPalette.getPropertyValue("--board-grid-axis").trim();
     const DEFAULT_STICKY_COLOR = "#fef08a";
     const DEFAULT_STICKY_SIZE = 200;
     const MIN_STICKY_SIZE = 60;
@@ -585,7 +620,7 @@
 
       ctx.save();
       ctx.lineWidth = 1;
-      ctx.strokeStyle = "#e8edf2";
+      ctx.strokeStyle = boardGridColor;
       ctx.beginPath();
 
       for (let x = minX; x <= maxX; x += gridStep) {
@@ -603,7 +638,7 @@
       ctx.stroke();
 
       const origin = worldToScreen(0, 0);
-      ctx.strokeStyle = "#d0d8e1";
+      ctx.strokeStyle = boardGridAxisColor;
       ctx.beginPath();
       ctx.moveTo(Math.round(origin.x) + 0.5, 0);
       ctx.lineTo(Math.round(origin.x) + 0.5, height);
@@ -2168,7 +2203,8 @@
       continueSelection(world, event.pointerId);
 
       if (selectionOriginals.length && selectionMoved) {
-        pushUndoAction({ type: "move-selection", entries: selectionOriginals });
+        const entries = selectionOriginals.map(({ index, stroke }) => ({ index, stroke, after: strokes[index] }));
+        pushUndoAction({ type: "move-selection", entries });
         scheduleAutosave();
       } else if (selectionMarquee) {
         const area = selectionMarquee;
@@ -2215,6 +2251,7 @@
 
     function updateUndoButton() {
       undoBtn.disabled = undoStack.length === 0;
+      redoBtn.disabled = redoStack.length === 0;
       deleteSelectedBtn.disabled = selectedStrokeIds.size === 0;
     }
 
@@ -2356,7 +2393,7 @@
         strokes.splice(insertAt, 0, action.stroke);
         selectedStrokeIds = new Set([action.stroke.id]);
       } else if (action.type === "move-selection") {
-        for (const { index, stroke } of action.entries) strokes[index] = stroke;
+        for (const { index, stroke } of action.entries) strokes[index] = cloneStroke(stroke);
         selectedStrokeIds = new Set(action.entries.map(({ stroke }) => stroke.id));
       } else if (action.type === "delete-selection") {
         for (const { index, stroke } of action.entries) strokes.splice(index, 0, stroke);
@@ -2370,6 +2407,39 @@
       }
 
       redoStack.push(action);
+      finishHistoryChange("已返回上一步。");
+    }
+
+    function redoLastAction() {
+      if (selectionPointerId !== null) cancelSelection();
+      const action = redoStack.pop();
+      if (!action) return;
+
+      if (action.type === "add") {
+        strokes.push(cloneStroke(action.stroke));
+      } else if (action.type === "delete") {
+        removeStrokeById(action.stroke.id);
+        selectedStrokeIds.delete(action.stroke.id);
+      } else if (action.type === "move-selection") {
+        for (const { index, after } of action.entries) strokes[index] = cloneStroke(after);
+        selectedStrokeIds = new Set(action.entries.map(({ after }) => after.id));
+      } else if (action.type === "delete-selection") {
+        const deletedIds = new Set(action.entries.map(({ stroke }) => stroke.id));
+        strokes = strokes.filter(stroke => !deletedIds.has(stroke.id));
+        selectedStrokeIds.clear();
+      } else if (action.type === "move" || action.type === "update") {
+        replaceStrokeById(action.strokeId, cloneStroke(action.after));
+        selectedStrokeIds = new Set([action.strokeId]);
+      } else if (action.type === "clear") {
+        strokes = [];
+        selectedStrokeIds.clear();
+      }
+
+      undoStack.push(action);
+      finishHistoryChange("已重做上一步。");
+    }
+
+    function finishHistoryChange(message) {
       cancelDrawing();
       if (editingStickyId && !findStrokeById(editingStickyId)) {
         editingStickyId = null;
@@ -2380,7 +2450,7 @@
       requestRedraw();
       updateUndoButton();
       scheduleAutosave();
-      showStatus("已返回上一步。");
+      showStatus(message);
     }
 
     function deleteSelectedStroke() {
@@ -2917,6 +2987,7 @@
     });
 
     undoBtn.addEventListener("click", undoLastAction);
+    redoBtn.addEventListener("click", redoLastAction);
     deleteSelectedBtn.addEventListener("click", deleteSelectedStroke);
 
     stickyEditor.addEventListener("keydown", (event) => {
@@ -2941,7 +3012,6 @@
         editingStickyOriginal = null;
         stickyEditor.value = "";
         stickyEditor.style.display = "none";
-        redoStack = [];
         cancelDrawing();
         markLayerDirty();
         requestRedraw();
@@ -2949,6 +3019,17 @@
         scheduleAutosave();
         showStatus("白板已清除。");
       }
+    });
+
+    const moreMenu = document.getElementById("moreMenu");
+    document.addEventListener("click", (event) => {
+      if (!moreMenu.contains(event.target) || event.target.closest(".more-items button")) moreMenu.open = false;
+    });
+    moreMenu.addEventListener("keydown", (event) => {
+      if (event.key !== "Escape" || !moreMenu.open) return;
+      event.preventDefault();
+      moreMenu.open = false;
+      moreMenu.querySelector("summary").focus();
     });
 
     clearConversationBtn.addEventListener("click", () => {
@@ -3111,9 +3192,10 @@
     });
 
     window.addEventListener("keydown", (event) => {
-      if ((event.metaKey || event.ctrlKey) && !event.shiftKey && event.code === "KeyZ" && !isEditingTextInput(event.target)) {
+      if ((event.metaKey || event.ctrlKey) && event.code === "KeyZ" && !isEditingTextInput(event.target)) {
         event.preventDefault();
-        undoLastAction();
+        if (event.shiftKey) redoLastAction();
+        else undoLastAction();
         return;
       }
 
