@@ -1,0 +1,10 @@
+onnxruntime>=1.17
+numpy
+pypinyin>=0.50
+cn2an>=0.5
+jieba>=0.42
+opencc-python-reimplemented
+transformers>=4.40
+requests
+faster-whisper>=1.2,<2
+av>=11,<19

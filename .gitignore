@@ -1,0 +1,16 @@
+.venv/
+.python/
+.bootstrap/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+node_modules/
+dist/
+.DS_Store
+._*
+.env
+.env.*
+!.env.example
+*.log
+/selftest.wav
+/test_user_text.wav

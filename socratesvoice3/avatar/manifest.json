@@ -1,0 +1,1548 @@
+{
+  "schemaVersion": 2,
+  "title": "Socrates Voice AI：Human, White Cat, Tanggelad & Rocky Avatar Assets",
+  "background": "#000000",
+  "outputSize": [
+    512,
+    512
+  ],
+  "source": "overview.png",
+  "licenseNote": "Generated for this project; verify any necessary usage rights according to your environment.",
+  "states": {
+    "modern": {
+      "idle": {
+        "frames": [
+          {
+            "png": "assets/modern/idle/idle_01.png",
+            "webp": "assets/modern/idle/idle_01.webp",
+            "durationMs": 650
+          },
+          {
+            "png": "assets/modern/idle/idle_02.png",
+            "webp": "assets/modern/idle/idle_02.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/modern/idle/idle_03.png",
+            "webp": "assets/modern/idle/idle_03.webp",
+            "durationMs": 650
+          },
+          {
+            "png": "assets/modern/idle/idle_04.png",
+            "webp": "assets/modern/idle/idle_04.webp",
+            "durationMs": 140
+          },
+          {
+            "png": "assets/modern/idle/idle_05.png",
+            "webp": "assets/modern/idle/idle_05.webp",
+            "durationMs": 650
+          },
+          {
+            "png": "assets/modern/idle/idle_06.png",
+            "webp": "assets/modern/idle/idle_06.webp",
+            "durationMs": 620
+          },
+          {
+            "png": "assets/modern/idle/idle_07.png",
+            "webp": "assets/modern/idle/idle_07.webp",
+            "durationMs": 700
+          },
+          {
+            "png": "assets/modern/idle/idle_08.png",
+            "webp": "assets/modern/idle/idle_08.webp",
+            "durationMs": 620
+          },
+          {
+            "png": "assets/modern/idle/idle_09.png",
+            "webp": "assets/modern/idle/idle_09.webp",
+            "durationMs": 140
+          },
+          {
+            "png": "assets/modern/idle/idle_10.png",
+            "webp": "assets/modern/idle/idle_10.webp",
+            "durationMs": 760
+          },
+          {
+            "png": "assets/modern/idle/idle_11.png",
+            "webp": "assets/modern/idle/idle_11.webp",
+            "durationMs": 800
+          }
+        ],
+        "loop": true,
+        "description": "自然待機/轉頭/眨眼"
+      },
+      "speaking": {
+        "frames": [
+          {
+            "png": "assets/modern/speaking/speaking_01.png",
+            "webp": "assets/modern/speaking/speaking_01.webp",
+            "durationMs": 190
+          },
+          {
+            "png": "assets/modern/speaking/speaking_02.png",
+            "webp": "assets/modern/speaking/speaking_02.webp",
+            "durationMs": 170
+          },
+          {
+            "png": "assets/modern/speaking/speaking_03.png",
+            "webp": "assets/modern/speaking/speaking_03.webp",
+            "durationMs": 180
+          },
+          {
+            "png": "assets/modern/speaking/speaking_04.png",
+            "webp": "assets/modern/speaking/speaking_04.webp",
+            "durationMs": 150
+          },
+          {
+            "png": "assets/modern/speaking/speaking_05.png",
+            "webp": "assets/modern/speaking/speaking_05.webp",
+            "durationMs": 190
+          },
+          {
+            "png": "assets/modern/speaking/speaking_06.png",
+            "webp": "assets/modern/speaking/speaking_06.webp",
+            "durationMs": 180
+          },
+          {
+            "png": "assets/modern/speaking/speaking_07.png",
+            "webp": "assets/modern/speaking/speaking_07.webp",
+            "durationMs": 170
+          },
+          {
+            "png": "assets/modern/speaking/speaking_08.png",
+            "webp": "assets/modern/speaking/speaking_08.webp",
+            "durationMs": 180
+          },
+          {
+            "png": "assets/modern/speaking/speaking_09.png",
+            "webp": "assets/modern/speaking/speaking_09.webp",
+            "durationMs": 180
+          },
+          {
+            "png": "assets/modern/speaking/speaking_10.png",
+            "webp": "assets/modern/speaking/speaking_10.webp",
+            "durationMs": 190
+          },
+          {
+            "png": "assets/modern/speaking/speaking_11.png",
+            "webp": "assets/modern/speaking/speaking_11.webp",
+            "durationMs": 140
+          }
+        ],
+        "loop": true,
+        "description": "講話嘴型變動"
+      },
+      "thinking": {
+        "frames": [
+          {
+            "png": "assets/modern/thinking/thinking_01.png",
+            "webp": "assets/modern/thinking/thinking_01.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/modern/thinking/thinking_02.png",
+            "webp": "assets/modern/thinking/thinking_02.webp",
+            "durationMs": 650
+          },
+          {
+            "png": "assets/modern/thinking/thinking_03.png",
+            "webp": "assets/modern/thinking/thinking_03.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/modern/thinking/thinking_04.png",
+            "webp": "assets/modern/thinking/thinking_04.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/modern/thinking/thinking_05.png",
+            "webp": "assets/modern/thinking/thinking_05.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/modern/thinking/thinking_06.png",
+            "webp": "assets/modern/thinking/thinking_06.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/modern/thinking/thinking_07.png",
+            "webp": "assets/modern/thinking/thinking_07.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/modern/thinking/thinking_08.png",
+            "webp": "assets/modern/thinking/thinking_08.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/modern/thinking/thinking_09.png",
+            "webp": "assets/modern/thinking/thinking_09.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/modern/thinking/thinking_10.png",
+            "webp": "assets/modern/thinking/thinking_10.webp",
+            "durationMs": 750
+          },
+          {
+            "png": "assets/modern/thinking/thinking_11.png",
+            "webp": "assets/modern/thinking/thinking_11.webp",
+            "durationMs": 700
+          }
+        ],
+        "loop": true,
+        "description": "仰望思考/提問"
+      }
+    },
+    "socrates": {
+      "idle": {
+        "frames": [
+          {
+            "png": "assets/socrates/idle/idle_01.png",
+            "webp": "assets/socrates/idle/idle_01.webp",
+            "durationMs": 650
+          },
+          {
+            "png": "assets/socrates/idle/idle_02.png",
+            "webp": "assets/socrates/idle/idle_02.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/socrates/idle/idle_03.png",
+            "webp": "assets/socrates/idle/idle_03.webp",
+            "durationMs": 650
+          },
+          {
+            "png": "assets/socrates/idle/idle_04.png",
+            "webp": "assets/socrates/idle/idle_04.webp",
+            "durationMs": 140
+          },
+          {
+            "png": "assets/socrates/idle/idle_05.png",
+            "webp": "assets/socrates/idle/idle_05.webp",
+            "durationMs": 650
+          },
+          {
+            "png": "assets/socrates/idle/idle_06.png",
+            "webp": "assets/socrates/idle/idle_06.webp",
+            "durationMs": 620
+          },
+          {
+            "png": "assets/socrates/idle/idle_07.png",
+            "webp": "assets/socrates/idle/idle_07.webp",
+            "durationMs": 700
+          },
+          {
+            "png": "assets/socrates/idle/idle_08.png",
+            "webp": "assets/socrates/idle/idle_08.webp",
+            "durationMs": 620
+          },
+          {
+            "png": "assets/socrates/idle/idle_09.png",
+            "webp": "assets/socrates/idle/idle_09.webp",
+            "durationMs": 140
+          },
+          {
+            "png": "assets/socrates/idle/idle_10.png",
+            "webp": "assets/socrates/idle/idle_10.webp",
+            "durationMs": 760
+          },
+          {
+            "png": "assets/socrates/idle/idle_11.png",
+            "webp": "assets/socrates/idle/idle_11.webp",
+            "durationMs": 800
+          }
+        ],
+        "loop": true,
+        "description": "自然待機/轉頭/眨眼"
+      },
+      "speaking": {
+        "frames": [
+          {
+            "png": "assets/socrates/speaking/speaking_01.png",
+            "webp": "assets/socrates/speaking/speaking_01.webp",
+            "durationMs": 190
+          },
+          {
+            "png": "assets/socrates/speaking/speaking_02.png",
+            "webp": "assets/socrates/speaking/speaking_02.webp",
+            "durationMs": 170
+          },
+          {
+            "png": "assets/socrates/speaking/speaking_03.png",
+            "webp": "assets/socrates/speaking/speaking_03.webp",
+            "durationMs": 180
+          },
+          {
+            "png": "assets/socrates/speaking/speaking_04.png",
+            "webp": "assets/socrates/speaking/speaking_04.webp",
+            "durationMs": 150
+          },
+          {
+            "png": "assets/socrates/speaking/speaking_05.png",
+            "webp": "assets/socrates/speaking/speaking_05.webp",
+            "durationMs": 190
+          },
+          {
+            "png": "assets/socrates/speaking/speaking_06.png",
+            "webp": "assets/socrates/speaking/speaking_06.webp",
+            "durationMs": 180
+          },
+          {
+            "png": "assets/socrates/speaking/speaking_07.png",
+            "webp": "assets/socrates/speaking/speaking_07.webp",
+            "durationMs": 170
+          },
+          {
+            "png": "assets/socrates/speaking/speaking_08.png",
+            "webp": "assets/socrates/speaking/speaking_08.webp",
+            "durationMs": 180
+          },
+          {
+            "png": "assets/socrates/speaking/speaking_09.png",
+            "webp": "assets/socrates/speaking/speaking_09.webp",
+            "durationMs": 180
+          },
+          {
+            "png": "assets/socrates/speaking/speaking_10.png",
+            "webp": "assets/socrates/speaking/speaking_10.webp",
+            "durationMs": 190
+          },
+          {
+            "png": "assets/socrates/speaking/speaking_11.png",
+            "webp": "assets/socrates/speaking/speaking_11.webp",
+            "durationMs": 140
+          }
+        ],
+        "loop": true,
+        "description": "講話嘴型變動"
+      },
+      "thinking": {
+        "frames": [
+          {
+            "png": "assets/socrates/thinking/thinking_01.png",
+            "webp": "assets/socrates/thinking/thinking_01.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/socrates/thinking/thinking_02.png",
+            "webp": "assets/socrates/thinking/thinking_02.webp",
+            "durationMs": 650
+          },
+          {
+            "png": "assets/socrates/thinking/thinking_03.png",
+            "webp": "assets/socrates/thinking/thinking_03.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/socrates/thinking/thinking_04.png",
+            "webp": "assets/socrates/thinking/thinking_04.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/socrates/thinking/thinking_05.png",
+            "webp": "assets/socrates/thinking/thinking_05.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/socrates/thinking/thinking_06.png",
+            "webp": "assets/socrates/thinking/thinking_06.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/socrates/thinking/thinking_07.png",
+            "webp": "assets/socrates/thinking/thinking_07.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/socrates/thinking/thinking_08.png",
+            "webp": "assets/socrates/thinking/thinking_08.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/socrates/thinking/thinking_09.png",
+            "webp": "assets/socrates/thinking/thinking_09.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/socrates/thinking/thinking_10.png",
+            "webp": "assets/socrates/thinking/thinking_10.webp",
+            "durationMs": 750
+          },
+          {
+            "png": "assets/socrates/thinking/thinking_11.png",
+            "webp": "assets/socrates/thinking/thinking_11.webp",
+            "durationMs": 700
+          }
+        ],
+        "loop": true,
+        "description": "仰望思考/提問"
+      }
+    },
+    "cat-modern": {
+      "idle": {
+        "frames": [
+          {
+            "png": "assets/cat/modern/idle/idle_01.png",
+            "webp": "assets/cat/modern/idle/idle_01.webp",
+            "durationMs": 650
+          },
+          {
+            "png": "assets/cat/modern/idle/idle_02.png",
+            "webp": "assets/cat/modern/idle/idle_02.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/cat/modern/idle/idle_03.png",
+            "webp": "assets/cat/modern/idle/idle_03.webp",
+            "durationMs": 650
+          },
+          {
+            "png": "assets/cat/modern/idle/idle_04.png",
+            "webp": "assets/cat/modern/idle/idle_04.webp",
+            "durationMs": 140
+          },
+          {
+            "png": "assets/cat/modern/idle/idle_05.png",
+            "webp": "assets/cat/modern/idle/idle_05.webp",
+            "durationMs": 650
+          },
+          {
+            "png": "assets/cat/modern/idle/idle_06.png",
+            "webp": "assets/cat/modern/idle/idle_06.webp",
+            "durationMs": 620
+          },
+          {
+            "png": "assets/cat/modern/idle/idle_07.png",
+            "webp": "assets/cat/modern/idle/idle_07.webp",
+            "durationMs": 700
+          },
+          {
+            "png": "assets/cat/modern/idle/idle_08.png",
+            "webp": "assets/cat/modern/idle/idle_08.webp",
+            "durationMs": 620
+          },
+          {
+            "png": "assets/cat/modern/idle/idle_09.png",
+            "webp": "assets/cat/modern/idle/idle_09.webp",
+            "durationMs": 140
+          },
+          {
+            "png": "assets/cat/modern/idle/idle_10.png",
+            "webp": "assets/cat/modern/idle/idle_10.webp",
+            "durationMs": 760
+          },
+          {
+            "png": "assets/cat/modern/idle/idle_11.png",
+            "webp": "assets/cat/modern/idle/idle_11.webp",
+            "durationMs": 800
+          }
+        ],
+        "loop": true,
+        "description": "待機、眨眼、微幅擺頭"
+      },
+      "speaking": {
+        "frames": [
+          {
+            "png": "assets/cat/modern/speaking/speaking_01.png",
+            "webp": "assets/cat/modern/speaking/speaking_01.webp",
+            "durationMs": 190
+          },
+          {
+            "png": "assets/cat/modern/speaking/speaking_02.png",
+            "webp": "assets/cat/modern/speaking/speaking_02.webp",
+            "durationMs": 170
+          },
+          {
+            "png": "assets/cat/modern/speaking/speaking_03.png",
+            "webp": "assets/cat/modern/speaking/speaking_03.webp",
+            "durationMs": 180
+          },
+          {
+            "png": "assets/cat/modern/speaking/speaking_04.png",
+            "webp": "assets/cat/modern/speaking/speaking_04.webp",
+            "durationMs": 150
+          },
+          {
+            "png": "assets/cat/modern/speaking/speaking_05.png",
+            "webp": "assets/cat/modern/speaking/speaking_05.webp",
+            "durationMs": 190
+          },
+          {
+            "png": "assets/cat/modern/speaking/speaking_06.png",
+            "webp": "assets/cat/modern/speaking/speaking_06.webp",
+            "durationMs": 180
+          },
+          {
+            "png": "assets/cat/modern/speaking/speaking_07.png",
+            "webp": "assets/cat/modern/speaking/speaking_07.webp",
+            "durationMs": 170
+          },
+          {
+            "png": "assets/cat/modern/speaking/speaking_08.png",
+            "webp": "assets/cat/modern/speaking/speaking_08.webp",
+            "durationMs": 180
+          },
+          {
+            "png": "assets/cat/modern/speaking/speaking_09.png",
+            "webp": "assets/cat/modern/speaking/speaking_09.webp",
+            "durationMs": 180
+          },
+          {
+            "png": "assets/cat/modern/speaking/speaking_10.png",
+            "webp": "assets/cat/modern/speaking/speaking_10.webp",
+            "durationMs": 190
+          },
+          {
+            "png": "assets/cat/modern/speaking/speaking_11.png",
+            "webp": "assets/cat/modern/speaking/speaking_11.webp",
+            "durationMs": 140
+          }
+        ],
+        "loop": true,
+        "description": "說話嘴形循環"
+      },
+      "thinking": {
+        "frames": [
+          {
+            "png": "assets/cat/modern/thinking/thinking_01.png",
+            "webp": "assets/cat/modern/thinking/thinking_01.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/cat/modern/thinking/thinking_02.png",
+            "webp": "assets/cat/modern/thinking/thinking_02.webp",
+            "durationMs": 650
+          },
+          {
+            "png": "assets/cat/modern/thinking/thinking_03.png",
+            "webp": "assets/cat/modern/thinking/thinking_03.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/cat/modern/thinking/thinking_04.png",
+            "webp": "assets/cat/modern/thinking/thinking_04.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/cat/modern/thinking/thinking_05.png",
+            "webp": "assets/cat/modern/thinking/thinking_05.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/cat/modern/thinking/thinking_06.png",
+            "webp": "assets/cat/modern/thinking/thinking_06.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/cat/modern/thinking/thinking_07.png",
+            "webp": "assets/cat/modern/thinking/thinking_07.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/cat/modern/thinking/thinking_08.png",
+            "webp": "assets/cat/modern/thinking/thinking_08.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/cat/modern/thinking/thinking_09.png",
+            "webp": "assets/cat/modern/thinking/thinking_09.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/cat/modern/thinking/thinking_10.png",
+            "webp": "assets/cat/modern/thinking/thinking_10.webp",
+            "durationMs": 750
+          },
+          {
+            "png": "assets/cat/modern/thinking/thinking_11.png",
+            "webp": "assets/cat/modern/thinking/thinking_11.webp",
+            "durationMs": 700
+          }
+        ],
+        "loop": true,
+        "description": "抬頭思考、提問"
+      }
+    },
+    "cat-socrates": {
+      "idle": {
+        "frames": [
+          {
+            "png": "assets/cat/socrates/idle/idle_01.png",
+            "webp": "assets/cat/socrates/idle/idle_01.webp",
+            "durationMs": 650
+          },
+          {
+            "png": "assets/cat/socrates/idle/idle_02.png",
+            "webp": "assets/cat/socrates/idle/idle_02.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/cat/socrates/idle/idle_03.png",
+            "webp": "assets/cat/socrates/idle/idle_03.webp",
+            "durationMs": 650
+          },
+          {
+            "png": "assets/cat/socrates/idle/idle_04.png",
+            "webp": "assets/cat/socrates/idle/idle_04.webp",
+            "durationMs": 140
+          },
+          {
+            "png": "assets/cat/socrates/idle/idle_05.png",
+            "webp": "assets/cat/socrates/idle/idle_05.webp",
+            "durationMs": 650
+          },
+          {
+            "png": "assets/cat/socrates/idle/idle_06.png",
+            "webp": "assets/cat/socrates/idle/idle_06.webp",
+            "durationMs": 620
+          },
+          {
+            "png": "assets/cat/socrates/idle/idle_07.png",
+            "webp": "assets/cat/socrates/idle/idle_07.webp",
+            "durationMs": 700
+          },
+          {
+            "png": "assets/cat/socrates/idle/idle_08.png",
+            "webp": "assets/cat/socrates/idle/idle_08.webp",
+            "durationMs": 620
+          },
+          {
+            "png": "assets/cat/socrates/idle/idle_09.png",
+            "webp": "assets/cat/socrates/idle/idle_09.webp",
+            "durationMs": 140
+          },
+          {
+            "png": "assets/cat/socrates/idle/idle_10.png",
+            "webp": "assets/cat/socrates/idle/idle_10.webp",
+            "durationMs": 760
+          },
+          {
+            "png": "assets/cat/socrates/idle/idle_11.png",
+            "webp": "assets/cat/socrates/idle/idle_11.webp",
+            "durationMs": 800
+          }
+        ],
+        "loop": true,
+        "description": "待機、眨眼、微幅擺頭"
+      },
+      "speaking": {
+        "frames": [
+          {
+            "png": "assets/cat/socrates/speaking/speaking_01.png",
+            "webp": "assets/cat/socrates/speaking/speaking_01.webp",
+            "durationMs": 190
+          },
+          {
+            "png": "assets/cat/socrates/speaking/speaking_02.png",
+            "webp": "assets/cat/socrates/speaking/speaking_02.webp",
+            "durationMs": 170
+          },
+          {
+            "png": "assets/cat/socrates/speaking/speaking_03.png",
+            "webp": "assets/cat/socrates/speaking/speaking_03.webp",
+            "durationMs": 180
+          },
+          {
+            "png": "assets/cat/socrates/speaking/speaking_04.png",
+            "webp": "assets/cat/socrates/speaking/speaking_04.webp",
+            "durationMs": 150
+          },
+          {
+            "png": "assets/cat/socrates/speaking/speaking_05.png",
+            "webp": "assets/cat/socrates/speaking/speaking_05.webp",
+            "durationMs": 190
+          },
+          {
+            "png": "assets/cat/socrates/speaking/speaking_06.png",
+            "webp": "assets/cat/socrates/speaking/speaking_06.webp",
+            "durationMs": 180
+          },
+          {
+            "png": "assets/cat/socrates/speaking/speaking_07.png",
+            "webp": "assets/cat/socrates/speaking/speaking_07.webp",
+            "durationMs": 170
+          },
+          {
+            "png": "assets/cat/socrates/speaking/speaking_08.png",
+            "webp": "assets/cat/socrates/speaking/speaking_08.webp",
+            "durationMs": 180
+          },
+          {
+            "png": "assets/cat/socrates/speaking/speaking_09.png",
+            "webp": "assets/cat/socrates/speaking/speaking_09.webp",
+            "durationMs": 180
+          },
+          {
+            "png": "assets/cat/socrates/speaking/speaking_10.png",
+            "webp": "assets/cat/socrates/speaking/speaking_10.webp",
+            "durationMs": 190
+          },
+          {
+            "png": "assets/cat/socrates/speaking/speaking_11.png",
+            "webp": "assets/cat/socrates/speaking/speaking_11.webp",
+            "durationMs": 140
+          }
+        ],
+        "loop": true,
+        "description": "說話嘴形循環"
+      },
+      "thinking": {
+        "frames": [
+          {
+            "png": "assets/cat/socrates/thinking/thinking_01.png",
+            "webp": "assets/cat/socrates/thinking/thinking_01.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/cat/socrates/thinking/thinking_02.png",
+            "webp": "assets/cat/socrates/thinking/thinking_02.webp",
+            "durationMs": 650
+          },
+          {
+            "png": "assets/cat/socrates/thinking/thinking_03.png",
+            "webp": "assets/cat/socrates/thinking/thinking_03.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/cat/socrates/thinking/thinking_04.png",
+            "webp": "assets/cat/socrates/thinking/thinking_04.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/cat/socrates/thinking/thinking_05.png",
+            "webp": "assets/cat/socrates/thinking/thinking_05.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/cat/socrates/thinking/thinking_06.png",
+            "webp": "assets/cat/socrates/thinking/thinking_06.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/cat/socrates/thinking/thinking_07.png",
+            "webp": "assets/cat/socrates/thinking/thinking_07.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/cat/socrates/thinking/thinking_08.png",
+            "webp": "assets/cat/socrates/thinking/thinking_08.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/cat/socrates/thinking/thinking_09.png",
+            "webp": "assets/cat/socrates/thinking/thinking_09.webp",
+            "durationMs": 600
+          },
+          {
+            "png": "assets/cat/socrates/thinking/thinking_10.png",
+            "webp": "assets/cat/socrates/thinking/thinking_10.webp",
+            "durationMs": 750
+          },
+          {
+            "png": "assets/cat/socrates/thinking/thinking_11.png",
+            "webp": "assets/cat/socrates/thinking/thinking_11.webp",
+            "durationMs": 700
+          }
+        ],
+        "loop": true,
+        "description": "抬頭思考、提問"
+      }
+    },
+    "tanggelad-modern": {
+      "idle": {
+        "frames": [
+          {
+            "durationMs": 650,
+            "png": "assets/tanggelad/modern/idle/idle_01.png?v=85ea085ef6ca",
+            "webp": "assets/tanggelad/modern/idle/idle_01.webp?v=b0193bcbc64a"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/tanggelad/modern/idle/idle_02.png?v=87056e03c6d6",
+            "webp": "assets/tanggelad/modern/idle/idle_02.webp?v=17fad2fb6b1c"
+          },
+          {
+            "durationMs": 650,
+            "png": "assets/tanggelad/modern/idle/idle_03.png?v=b3395a21a1a1",
+            "webp": "assets/tanggelad/modern/idle/idle_03.webp?v=ff95c4ce580b"
+          },
+          {
+            "durationMs": 140,
+            "png": "assets/tanggelad/modern/idle/idle_04.png?v=a4c95b9d9351",
+            "webp": "assets/tanggelad/modern/idle/idle_04.webp?v=82a496a6c5f6"
+          },
+          {
+            "durationMs": 650,
+            "png": "assets/tanggelad/modern/idle/idle_05.png?v=063b8adfb018",
+            "webp": "assets/tanggelad/modern/idle/idle_05.webp?v=69dcc2c33412"
+          },
+          {
+            "durationMs": 620,
+            "png": "assets/tanggelad/modern/idle/idle_06.png?v=26c978d37304",
+            "webp": "assets/tanggelad/modern/idle/idle_06.webp?v=885857e647ba"
+          },
+          {
+            "durationMs": 700,
+            "png": "assets/tanggelad/modern/idle/idle_07.png?v=08191da0344f",
+            "webp": "assets/tanggelad/modern/idle/idle_07.webp?v=daaab1998a5a"
+          },
+          {
+            "durationMs": 620,
+            "png": "assets/tanggelad/modern/idle/idle_08.png?v=5d8531623097",
+            "webp": "assets/tanggelad/modern/idle/idle_08.webp?v=2c2be3f6f355"
+          },
+          {
+            "durationMs": 140,
+            "png": "assets/tanggelad/modern/idle/idle_09.png?v=f8a0c043a0df",
+            "webp": "assets/tanggelad/modern/idle/idle_09.webp?v=ee767b4ced8e"
+          },
+          {
+            "durationMs": 760,
+            "png": "assets/tanggelad/modern/idle/idle_10.png?v=0bb60e8b7bfa",
+            "webp": "assets/tanggelad/modern/idle/idle_10.webp?v=08bdf89fd8e8"
+          },
+          {
+            "durationMs": 800,
+            "png": "assets/tanggelad/modern/idle/idle_11.png?v=85ea085ef6ca",
+            "webp": "assets/tanggelad/modern/idle/idle_11.webp?v=b0193bcbc64a"
+          }
+        ],
+        "loop": true,
+        "description": "自然待機/轉頭/眨眼"
+      },
+      "speaking": {
+        "frames": [
+          {
+            "durationMs": 190,
+            "png": "assets/tanggelad/modern/speaking/speaking_01.png?v=17ec86ce15ea",
+            "webp": "assets/tanggelad/modern/speaking/speaking_01.webp?v=9fd6a34463df"
+          },
+          {
+            "durationMs": 170,
+            "png": "assets/tanggelad/modern/speaking/speaking_02.png?v=d9d0b0b9e293",
+            "webp": "assets/tanggelad/modern/speaking/speaking_02.webp?v=5cafd611a5b5"
+          },
+          {
+            "durationMs": 180,
+            "png": "assets/tanggelad/modern/speaking/speaking_03.png?v=86908b5e50b7",
+            "webp": "assets/tanggelad/modern/speaking/speaking_03.webp?v=942f29655058"
+          },
+          {
+            "durationMs": 150,
+            "png": "assets/tanggelad/modern/speaking/speaking_04.png?v=f48068f6a6d8",
+            "webp": "assets/tanggelad/modern/speaking/speaking_04.webp?v=e639e0beaddb"
+          },
+          {
+            "durationMs": 190,
+            "png": "assets/tanggelad/modern/speaking/speaking_05.png?v=7d5e01083285",
+            "webp": "assets/tanggelad/modern/speaking/speaking_05.webp?v=461c9ca81cbd"
+          },
+          {
+            "durationMs": 180,
+            "png": "assets/tanggelad/modern/speaking/speaking_06.png?v=fd9aef539d27",
+            "webp": "assets/tanggelad/modern/speaking/speaking_06.webp?v=0d30ba2a25d4"
+          },
+          {
+            "durationMs": 170,
+            "png": "assets/tanggelad/modern/speaking/speaking_07.png?v=966afd3b718c",
+            "webp": "assets/tanggelad/modern/speaking/speaking_07.webp?v=4430e15bdfb8"
+          },
+          {
+            "durationMs": 180,
+            "png": "assets/tanggelad/modern/speaking/speaking_08.png?v=c575a591b5db",
+            "webp": "assets/tanggelad/modern/speaking/speaking_08.webp?v=97956bd4d8e3"
+          },
+          {
+            "durationMs": 180,
+            "png": "assets/tanggelad/modern/speaking/speaking_09.png?v=46428f189d58",
+            "webp": "assets/tanggelad/modern/speaking/speaking_09.webp?v=d8a2dc3c7176"
+          },
+          {
+            "durationMs": 190,
+            "png": "assets/tanggelad/modern/speaking/speaking_10.png?v=c12672088372",
+            "webp": "assets/tanggelad/modern/speaking/speaking_10.webp?v=0f7808f22219"
+          },
+          {
+            "durationMs": 140,
+            "png": "assets/tanggelad/modern/speaking/speaking_11.png?v=17ec86ce15ea",
+            "webp": "assets/tanggelad/modern/speaking/speaking_11.webp?v=9fd6a34463df"
+          }
+        ],
+        "loop": true,
+        "description": "講話嘴型變動"
+      },
+      "thinking": {
+        "frames": [
+          {
+            "durationMs": 600,
+            "png": "assets/tanggelad/modern/thinking/thinking_01.png?v=45331fae3259",
+            "webp": "assets/tanggelad/modern/thinking/thinking_01.webp?v=b210d0fcbdde"
+          },
+          {
+            "durationMs": 650,
+            "png": "assets/tanggelad/modern/thinking/thinking_02.png?v=96badeab26d4",
+            "webp": "assets/tanggelad/modern/thinking/thinking_02.webp?v=f39a06f541a5"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/tanggelad/modern/thinking/thinking_03.png?v=9a1b571c87ec",
+            "webp": "assets/tanggelad/modern/thinking/thinking_03.webp?v=b40b7eda2b2a"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/tanggelad/modern/thinking/thinking_04.png?v=25255215e599",
+            "webp": "assets/tanggelad/modern/thinking/thinking_04.webp?v=4517d2187075"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/tanggelad/modern/thinking/thinking_05.png?v=5c731410741c",
+            "webp": "assets/tanggelad/modern/thinking/thinking_05.webp?v=5fb40dea2cd2"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/tanggelad/modern/thinking/thinking_06.png?v=37a2bc7162a4",
+            "webp": "assets/tanggelad/modern/thinking/thinking_06.webp?v=b66563776747"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/tanggelad/modern/thinking/thinking_07.png?v=1e0f2e3e708f",
+            "webp": "assets/tanggelad/modern/thinking/thinking_07.webp?v=c33dce97d010"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/tanggelad/modern/thinking/thinking_08.png?v=92e4141d3362",
+            "webp": "assets/tanggelad/modern/thinking/thinking_08.webp?v=e5e75ea17ac4"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/tanggelad/modern/thinking/thinking_09.png?v=9281c3db79e3",
+            "webp": "assets/tanggelad/modern/thinking/thinking_09.webp?v=edc76499ce6b"
+          },
+          {
+            "durationMs": 750,
+            "png": "assets/tanggelad/modern/thinking/thinking_10.png?v=d6fda787d4d6",
+            "webp": "assets/tanggelad/modern/thinking/thinking_10.webp?v=2200ac4bb3a2"
+          },
+          {
+            "durationMs": 700,
+            "png": "assets/tanggelad/modern/thinking/thinking_11.png?v=45331fae3259",
+            "webp": "assets/tanggelad/modern/thinking/thinking_11.webp?v=b210d0fcbdde"
+          }
+        ],
+        "loop": true,
+        "description": "仰望思考/提問"
+      }
+    },
+    "tanggelad-socrates": {
+      "idle": {
+        "frames": [
+          {
+            "durationMs": 650,
+            "png": "assets/tanggelad/socrates/idle/idle_01.png?v=c77664f26cf2",
+            "webp": "assets/tanggelad/socrates/idle/idle_01.webp?v=740594c796d9"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/tanggelad/socrates/idle/idle_02.png?v=c2552255ef02",
+            "webp": "assets/tanggelad/socrates/idle/idle_02.webp?v=e8d277e023bd"
+          },
+          {
+            "durationMs": 650,
+            "png": "assets/tanggelad/socrates/idle/idle_03.png?v=4bfcb838d1a0",
+            "webp": "assets/tanggelad/socrates/idle/idle_03.webp?v=1d59684afbf4"
+          },
+          {
+            "durationMs": 140,
+            "png": "assets/tanggelad/socrates/idle/idle_04.png?v=07dd08007957",
+            "webp": "assets/tanggelad/socrates/idle/idle_04.webp?v=9e96530855a4"
+          },
+          {
+            "durationMs": 650,
+            "png": "assets/tanggelad/socrates/idle/idle_05.png?v=03692138a122",
+            "webp": "assets/tanggelad/socrates/idle/idle_05.webp?v=0c6efd562c4b"
+          },
+          {
+            "durationMs": 620,
+            "png": "assets/tanggelad/socrates/idle/idle_06.png?v=1185f63847ca",
+            "webp": "assets/tanggelad/socrates/idle/idle_06.webp?v=9e39e5dfdc08"
+          },
+          {
+            "durationMs": 700,
+            "png": "assets/tanggelad/socrates/idle/idle_07.png?v=ba90ad326e6e",
+            "webp": "assets/tanggelad/socrates/idle/idle_07.webp?v=edae175d06ca"
+          },
+          {
+            "durationMs": 620,
+            "png": "assets/tanggelad/socrates/idle/idle_08.png?v=de4bd1b3c891",
+            "webp": "assets/tanggelad/socrates/idle/idle_08.webp?v=b64cb789ce6f"
+          },
+          {
+            "durationMs": 140,
+            "png": "assets/tanggelad/socrates/idle/idle_09.png?v=b141824a4c18",
+            "webp": "assets/tanggelad/socrates/idle/idle_09.webp?v=74caf0338f76"
+          },
+          {
+            "durationMs": 760,
+            "png": "assets/tanggelad/socrates/idle/idle_10.png?v=f60439e16abf",
+            "webp": "assets/tanggelad/socrates/idle/idle_10.webp?v=fef51fe9c76d"
+          },
+          {
+            "durationMs": 800,
+            "png": "assets/tanggelad/socrates/idle/idle_11.png?v=c77664f26cf2",
+            "webp": "assets/tanggelad/socrates/idle/idle_11.webp?v=740594c796d9"
+          }
+        ],
+        "loop": true,
+        "description": "自然待機/轉頭/眨眼"
+      },
+      "speaking": {
+        "frames": [
+          {
+            "durationMs": 190,
+            "png": "assets/tanggelad/socrates/speaking/speaking_01.png?v=2fbed121dce2",
+            "webp": "assets/tanggelad/socrates/speaking/speaking_01.webp?v=b8059c023d00"
+          },
+          {
+            "durationMs": 170,
+            "png": "assets/tanggelad/socrates/speaking/speaking_02.png?v=2be5fedfb495",
+            "webp": "assets/tanggelad/socrates/speaking/speaking_02.webp?v=d7245a5a760c"
+          },
+          {
+            "durationMs": 180,
+            "png": "assets/tanggelad/socrates/speaking/speaking_03.png?v=5d5a74339355",
+            "webp": "assets/tanggelad/socrates/speaking/speaking_03.webp?v=4505e4eeadfd"
+          },
+          {
+            "durationMs": 150,
+            "png": "assets/tanggelad/socrates/speaking/speaking_04.png?v=ed5460a3f03b",
+            "webp": "assets/tanggelad/socrates/speaking/speaking_04.webp?v=67a4357b5085"
+          },
+          {
+            "durationMs": 190,
+            "png": "assets/tanggelad/socrates/speaking/speaking_05.png?v=914401c7ee9c",
+            "webp": "assets/tanggelad/socrates/speaking/speaking_05.webp?v=80d24e3ffbcf"
+          },
+          {
+            "durationMs": 180,
+            "png": "assets/tanggelad/socrates/speaking/speaking_06.png?v=c0ee5adb6da1",
+            "webp": "assets/tanggelad/socrates/speaking/speaking_06.webp?v=40a80456d004"
+          },
+          {
+            "durationMs": 170,
+            "png": "assets/tanggelad/socrates/speaking/speaking_07.png?v=7fb6c9d225ec",
+            "webp": "assets/tanggelad/socrates/speaking/speaking_07.webp?v=60a08c8e990a"
+          },
+          {
+            "durationMs": 180,
+            "png": "assets/tanggelad/socrates/speaking/speaking_08.png?v=0a145a7e85cc",
+            "webp": "assets/tanggelad/socrates/speaking/speaking_08.webp?v=21ab02318b40"
+          },
+          {
+            "durationMs": 180,
+            "png": "assets/tanggelad/socrates/speaking/speaking_09.png?v=84c1e627d66c",
+            "webp": "assets/tanggelad/socrates/speaking/speaking_09.webp?v=9d210bde2fe9"
+          },
+          {
+            "durationMs": 190,
+            "png": "assets/tanggelad/socrates/speaking/speaking_10.png?v=fb045cac4f93",
+            "webp": "assets/tanggelad/socrates/speaking/speaking_10.webp?v=33ddd53bb366"
+          },
+          {
+            "durationMs": 140,
+            "png": "assets/tanggelad/socrates/speaking/speaking_11.png?v=2fbed121dce2",
+            "webp": "assets/tanggelad/socrates/speaking/speaking_11.webp?v=b8059c023d00"
+          }
+        ],
+        "loop": true,
+        "description": "講話嘴型變動"
+      },
+      "thinking": {
+        "frames": [
+          {
+            "durationMs": 600,
+            "png": "assets/tanggelad/socrates/thinking/thinking_01.png?v=ed22d20fd547",
+            "webp": "assets/tanggelad/socrates/thinking/thinking_01.webp?v=96f6c7af2e2c"
+          },
+          {
+            "durationMs": 650,
+            "png": "assets/tanggelad/socrates/thinking/thinking_02.png?v=0b5211de76f9",
+            "webp": "assets/tanggelad/socrates/thinking/thinking_02.webp?v=80a5e3cd9950"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/tanggelad/socrates/thinking/thinking_03.png?v=e8cc495d1436",
+            "webp": "assets/tanggelad/socrates/thinking/thinking_03.webp?v=717590c99dba"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/tanggelad/socrates/thinking/thinking_04.png?v=0d97833fb134",
+            "webp": "assets/tanggelad/socrates/thinking/thinking_04.webp?v=1c58b5d67688"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/tanggelad/socrates/thinking/thinking_05.png?v=c17faa8babe4",
+            "webp": "assets/tanggelad/socrates/thinking/thinking_05.webp?v=3c465804950d"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/tanggelad/socrates/thinking/thinking_06.png?v=90403607fc13",
+            "webp": "assets/tanggelad/socrates/thinking/thinking_06.webp?v=9438f63b5d9a"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/tanggelad/socrates/thinking/thinking_07.png?v=d15c9f4e142b",
+            "webp": "assets/tanggelad/socrates/thinking/thinking_07.webp?v=872b38d3708c"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/tanggelad/socrates/thinking/thinking_08.png?v=801f890d9834",
+            "webp": "assets/tanggelad/socrates/thinking/thinking_08.webp?v=c4cfac98178f"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/tanggelad/socrates/thinking/thinking_09.png?v=2713e5ff0479",
+            "webp": "assets/tanggelad/socrates/thinking/thinking_09.webp?v=70529ea11b54"
+          },
+          {
+            "durationMs": 750,
+            "png": "assets/tanggelad/socrates/thinking/thinking_10.png?v=bbd890390db8",
+            "webp": "assets/tanggelad/socrates/thinking/thinking_10.webp?v=0061b6dc0956"
+          },
+          {
+            "durationMs": 700,
+            "png": "assets/tanggelad/socrates/thinking/thinking_11.png?v=ed22d20fd547",
+            "webp": "assets/tanggelad/socrates/thinking/thinking_11.webp?v=96f6c7af2e2c"
+          }
+        ],
+        "loop": true,
+        "description": "仰望思考/提問"
+      }
+    },
+    "rocky-modern": {
+      "idle": {
+        "frames": [
+          {
+            "durationMs": 650,
+            "png": "assets/rocky/modern/idle/idle_01.png?v=6ded52e96c03",
+            "webp": "assets/rocky/modern/idle/idle_01.webp?v=6418d2081844"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/rocky/modern/idle/idle_02.png?v=18ed1200d507",
+            "webp": "assets/rocky/modern/idle/idle_02.webp?v=ecf8b4a5d998"
+          },
+          {
+            "durationMs": 650,
+            "png": "assets/rocky/modern/idle/idle_03.png?v=343eacae3636",
+            "webp": "assets/rocky/modern/idle/idle_03.webp?v=68cb9b3a9e7c"
+          },
+          {
+            "durationMs": 140,
+            "png": "assets/rocky/modern/idle/idle_04.png?v=92dd402111ac",
+            "webp": "assets/rocky/modern/idle/idle_04.webp?v=02af3a58748a"
+          },
+          {
+            "durationMs": 650,
+            "png": "assets/rocky/modern/idle/idle_05.png?v=1ef5d59f320b",
+            "webp": "assets/rocky/modern/idle/idle_05.webp?v=f07820df899d"
+          },
+          {
+            "durationMs": 620,
+            "png": "assets/rocky/modern/idle/idle_06.png?v=cfe4cf6e257e",
+            "webp": "assets/rocky/modern/idle/idle_06.webp?v=c7fe82a680ed"
+          },
+          {
+            "durationMs": 700,
+            "png": "assets/rocky/modern/idle/idle_07.png?v=ac726ca8952d",
+            "webp": "assets/rocky/modern/idle/idle_07.webp?v=61c6745c99e3"
+          },
+          {
+            "durationMs": 620,
+            "png": "assets/rocky/modern/idle/idle_08.png?v=470e784d14b8",
+            "webp": "assets/rocky/modern/idle/idle_08.webp?v=420951b3c751"
+          },
+          {
+            "durationMs": 140,
+            "png": "assets/rocky/modern/idle/idle_09.png?v=50d6a8b0c480",
+            "webp": "assets/rocky/modern/idle/idle_09.webp?v=eaa63863296c"
+          },
+          {
+            "durationMs": 760,
+            "png": "assets/rocky/modern/idle/idle_10.png?v=c87a31b29625",
+            "webp": "assets/rocky/modern/idle/idle_10.webp?v=30ecc1c39582"
+          },
+          {
+            "durationMs": 800,
+            "png": "assets/rocky/modern/idle/idle_11.png?v=2ba3f6a7fbf5",
+            "webp": "assets/rocky/modern/idle/idle_11.webp?v=b446a8a5198b"
+          }
+        ],
+        "loop": true,
+        "description": "自然待機/轉頭/眨眼"
+      },
+      "speaking": {
+        "frames": [
+          {
+            "durationMs": 190,
+            "png": "assets/rocky/modern/speaking/speaking_01.png?v=d68d6c3e025d",
+            "webp": "assets/rocky/modern/speaking/speaking_01.webp?v=ad401bc0eb52"
+          },
+          {
+            "durationMs": 170,
+            "png": "assets/rocky/modern/speaking/speaking_02.png?v=d2291ae5db88",
+            "webp": "assets/rocky/modern/speaking/speaking_02.webp?v=a48e6d6448ef"
+          },
+          {
+            "durationMs": 180,
+            "png": "assets/rocky/modern/speaking/speaking_03.png?v=58d4d7a7425d",
+            "webp": "assets/rocky/modern/speaking/speaking_03.webp?v=691422c76bd8"
+          },
+          {
+            "durationMs": 150,
+            "png": "assets/rocky/modern/speaking/speaking_04.png?v=c8503664cd95",
+            "webp": "assets/rocky/modern/speaking/speaking_04.webp?v=7855008f0df5"
+          },
+          {
+            "durationMs": 190,
+            "png": "assets/rocky/modern/speaking/speaking_05.png?v=a106450b321d",
+            "webp": "assets/rocky/modern/speaking/speaking_05.webp?v=70009fe6be8c"
+          },
+          {
+            "durationMs": 180,
+            "png": "assets/rocky/modern/speaking/speaking_06.png?v=8a88b8bbe7cc",
+            "webp": "assets/rocky/modern/speaking/speaking_06.webp?v=ad686c4bee8f"
+          },
+          {
+            "durationMs": 170,
+            "png": "assets/rocky/modern/speaking/speaking_07.png?v=53bda5e8aaa4",
+            "webp": "assets/rocky/modern/speaking/speaking_07.webp?v=7b4b46117bfd"
+          },
+          {
+            "durationMs": 180,
+            "png": "assets/rocky/modern/speaking/speaking_08.png?v=27639f297146",
+            "webp": "assets/rocky/modern/speaking/speaking_08.webp?v=b91ddc43c350"
+          },
+          {
+            "durationMs": 180,
+            "png": "assets/rocky/modern/speaking/speaking_09.png?v=7ef3849b966b",
+            "webp": "assets/rocky/modern/speaking/speaking_09.webp?v=c3098b31d557"
+          },
+          {
+            "durationMs": 190,
+            "png": "assets/rocky/modern/speaking/speaking_10.png?v=cfd9e6df80de",
+            "webp": "assets/rocky/modern/speaking/speaking_10.webp?v=95cd7bf46189"
+          },
+          {
+            "durationMs": 140,
+            "png": "assets/rocky/modern/speaking/speaking_11.png?v=82f73cf4d948",
+            "webp": "assets/rocky/modern/speaking/speaking_11.webp?v=e6557e10e8fb"
+          }
+        ],
+        "loop": true,
+        "description": "講話嘴型變動"
+      },
+      "thinking": {
+        "frames": [
+          {
+            "durationMs": 600,
+            "png": "assets/rocky/modern/thinking/thinking_01.png?v=aa521b5ad725",
+            "webp": "assets/rocky/modern/thinking/thinking_01.webp?v=f540da91c9e4"
+          },
+          {
+            "durationMs": 650,
+            "png": "assets/rocky/modern/thinking/thinking_02.png?v=d6eacb196188",
+            "webp": "assets/rocky/modern/thinking/thinking_02.webp?v=512b19aab561"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/rocky/modern/thinking/thinking_03.png?v=b3a0c49fb057",
+            "webp": "assets/rocky/modern/thinking/thinking_03.webp?v=42b017c77db7"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/rocky/modern/thinking/thinking_04.png?v=3dfb5f0431c2",
+            "webp": "assets/rocky/modern/thinking/thinking_04.webp?v=3c268aa662f2"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/rocky/modern/thinking/thinking_05.png?v=96458aacbb06",
+            "webp": "assets/rocky/modern/thinking/thinking_05.webp?v=c33dad347f37"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/rocky/modern/thinking/thinking_06.png?v=b41cf44017dc",
+            "webp": "assets/rocky/modern/thinking/thinking_06.webp?v=a27146933d54"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/rocky/modern/thinking/thinking_07.png?v=bd210a7b7fbc",
+            "webp": "assets/rocky/modern/thinking/thinking_07.webp?v=5f1cf217d5e8"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/rocky/modern/thinking/thinking_08.png?v=6f5727d42d2d",
+            "webp": "assets/rocky/modern/thinking/thinking_08.webp?v=bd82fd2dfff8"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/rocky/modern/thinking/thinking_09.png?v=8c0da3186393",
+            "webp": "assets/rocky/modern/thinking/thinking_09.webp?v=ccfa80fc8cb5"
+          },
+          {
+            "durationMs": 750,
+            "png": "assets/rocky/modern/thinking/thinking_10.png?v=f9358c16084e",
+            "webp": "assets/rocky/modern/thinking/thinking_10.webp?v=f27a07fb3839"
+          },
+          {
+            "durationMs": 700,
+            "png": "assets/rocky/modern/thinking/thinking_11.png?v=e6af1e99cb10",
+            "webp": "assets/rocky/modern/thinking/thinking_11.webp?v=9aafba5a5206"
+          }
+        ],
+        "loop": true,
+        "description": "仰望思考/提問"
+      }
+    },
+    "rocky-socrates": {
+      "idle": {
+        "frames": [
+          {
+            "durationMs": 650,
+            "png": "assets/rocky/socrates/idle/idle_01.png?v=6db9876aa197",
+            "webp": "assets/rocky/socrates/idle/idle_01.webp?v=e9f44d503179"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/rocky/socrates/idle/idle_02.png?v=a1e2b1bb0feb",
+            "webp": "assets/rocky/socrates/idle/idle_02.webp?v=4da8115ee2d9"
+          },
+          {
+            "durationMs": 650,
+            "png": "assets/rocky/socrates/idle/idle_03.png?v=f87a0c4049f0",
+            "webp": "assets/rocky/socrates/idle/idle_03.webp?v=aa1bec266d65"
+          },
+          {
+            "durationMs": 140,
+            "png": "assets/rocky/socrates/idle/idle_04.png?v=eef6c32cb900",
+            "webp": "assets/rocky/socrates/idle/idle_04.webp?v=342559f8a92a"
+          },
+          {
+            "durationMs": 650,
+            "png": "assets/rocky/socrates/idle/idle_05.png?v=d866ce8bb098",
+            "webp": "assets/rocky/socrates/idle/idle_05.webp?v=a54b9a7c41fe"
+          },
+          {
+            "durationMs": 620,
+            "png": "assets/rocky/socrates/idle/idle_06.png?v=74c577f3e4e6",
+            "webp": "assets/rocky/socrates/idle/idle_06.webp?v=15f09b2c644e"
+          },
+          {
+            "durationMs": 700,
+            "png": "assets/rocky/socrates/idle/idle_07.png?v=1edc2819cf3d",
+            "webp": "assets/rocky/socrates/idle/idle_07.webp?v=a0c3fc56a7e3"
+          },
+          {
+            "durationMs": 620,
+            "png": "assets/rocky/socrates/idle/idle_08.png?v=a07d27d9495a",
+            "webp": "assets/rocky/socrates/idle/idle_08.webp?v=e2dd3ff57ec9"
+          },
+          {
+            "durationMs": 140,
+            "png": "assets/rocky/socrates/idle/idle_09.png?v=0f2156bb31bc",
+            "webp": "assets/rocky/socrates/idle/idle_09.webp?v=c3dce0049a36"
+          },
+          {
+            "durationMs": 760,
+            "png": "assets/rocky/socrates/idle/idle_10.png?v=e93d98d053e1",
+            "webp": "assets/rocky/socrates/idle/idle_10.webp?v=13cbc1c62ec4"
+          },
+          {
+            "durationMs": 800,
+            "png": "assets/rocky/socrates/idle/idle_11.png?v=1304443fff29",
+            "webp": "assets/rocky/socrates/idle/idle_11.webp?v=44fd01bbffb3"
+          }
+        ],
+        "loop": true,
+        "description": "自然待機/轉頭/眨眼"
+      },
+      "speaking": {
+        "frames": [
+          {
+            "durationMs": 190,
+            "png": "assets/rocky/socrates/speaking/speaking_01.png?v=0b53d4f80f17",
+            "webp": "assets/rocky/socrates/speaking/speaking_01.webp?v=4a048e7ea102"
+          },
+          {
+            "durationMs": 170,
+            "png": "assets/rocky/socrates/speaking/speaking_02.png?v=7186c09bd6ee",
+            "webp": "assets/rocky/socrates/speaking/speaking_02.webp?v=859179e9c6ac"
+          },
+          {
+            "durationMs": 180,
+            "png": "assets/rocky/socrates/speaking/speaking_03.png?v=ae0a4bc84aa7",
+            "webp": "assets/rocky/socrates/speaking/speaking_03.webp?v=5f00de6ecf16"
+          },
+          {
+            "durationMs": 150,
+            "png": "assets/rocky/socrates/speaking/speaking_04.png?v=a2bbfc9554bf",
+            "webp": "assets/rocky/socrates/speaking/speaking_04.webp?v=bf2d8198eb42"
+          },
+          {
+            "durationMs": 190,
+            "png": "assets/rocky/socrates/speaking/speaking_05.png?v=21a6257872ca",
+            "webp": "assets/rocky/socrates/speaking/speaking_05.webp?v=40a82f3c0d32"
+          },
+          {
+            "durationMs": 180,
+            "png": "assets/rocky/socrates/speaking/speaking_06.png?v=804296ec65ab",
+            "webp": "assets/rocky/socrates/speaking/speaking_06.webp?v=a3f17b9e712b"
+          },
+          {
+            "durationMs": 170,
+            "png": "assets/rocky/socrates/speaking/speaking_07.png?v=3c01605995dc",
+            "webp": "assets/rocky/socrates/speaking/speaking_07.webp?v=b33ce873d620"
+          },
+          {
+            "durationMs": 180,
+            "png": "assets/rocky/socrates/speaking/speaking_08.png?v=aa3fccba820b",
+            "webp": "assets/rocky/socrates/speaking/speaking_08.webp?v=b52e9a209910"
+          },
+          {
+            "durationMs": 180,
+            "png": "assets/rocky/socrates/speaking/speaking_09.png?v=beb84681fffb",
+            "webp": "assets/rocky/socrates/speaking/speaking_09.webp?v=0bf3bedd150f"
+          },
+          {
+            "durationMs": 190,
+            "png": "assets/rocky/socrates/speaking/speaking_10.png?v=4ab2f9a30805",
+            "webp": "assets/rocky/socrates/speaking/speaking_10.webp?v=6a5f4bc0829f"
+          },
+          {
+            "durationMs": 140,
+            "png": "assets/rocky/socrates/speaking/speaking_11.png?v=74523d4fd61c",
+            "webp": "assets/rocky/socrates/speaking/speaking_11.webp?v=9b26a08298bf"
+          }
+        ],
+        "loop": true,
+        "description": "講話嘴型變動"
+      },
+      "thinking": {
+        "frames": [
+          {
+            "durationMs": 600,
+            "png": "assets/rocky/socrates/thinking/thinking_01.png?v=4a5ec2988100",
+            "webp": "assets/rocky/socrates/thinking/thinking_01.webp?v=32ed321c80ef"
+          },
+          {
+            "durationMs": 650,
+            "png": "assets/rocky/socrates/thinking/thinking_02.png?v=893f36f75629",
+            "webp": "assets/rocky/socrates/thinking/thinking_02.webp?v=78f5d203919c"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/rocky/socrates/thinking/thinking_03.png?v=aa1e2c9583e0",
+            "webp": "assets/rocky/socrates/thinking/thinking_03.webp?v=2692389566f7"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/rocky/socrates/thinking/thinking_04.png?v=5a242c4e2b26",
+            "webp": "assets/rocky/socrates/thinking/thinking_04.webp?v=609e3703a02c"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/rocky/socrates/thinking/thinking_05.png?v=bb8c8d9055e6",
+            "webp": "assets/rocky/socrates/thinking/thinking_05.webp?v=3e0b8d44c763"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/rocky/socrates/thinking/thinking_06.png?v=e0902eb18b3a",
+            "webp": "assets/rocky/socrates/thinking/thinking_06.webp?v=880aa216f33e"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/rocky/socrates/thinking/thinking_07.png?v=c3a12fca6fed",
+            "webp": "assets/rocky/socrates/thinking/thinking_07.webp?v=55277afa00c9"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/rocky/socrates/thinking/thinking_08.png?v=6dd68e03136e",
+            "webp": "assets/rocky/socrates/thinking/thinking_08.webp?v=abb89c60d5cc"
+          },
+          {
+            "durationMs": 600,
+            "png": "assets/rocky/socrates/thinking/thinking_09.png?v=0e036ddfc202",
+            "webp": "assets/rocky/socrates/thinking/thinking_09.webp?v=aecd9424a94d"
+          },
+          {
+            "durationMs": 750,
+            "png": "assets/rocky/socrates/thinking/thinking_10.png?v=e7c7945ad66b",
+            "webp": "assets/rocky/socrates/thinking/thinking_10.webp?v=3c4e140a055c"
+          },
+          {
+            "durationMs": 700,
+            "png": "assets/rocky/socrates/thinking/thinking_11.png?v=3b570d68325d",
+            "webp": "assets/rocky/socrates/thinking/thinking_11.webp?v=cecea87a67a4"
+          }
+        ],
+        "loop": true,
+        "description": "仰望思考/提問"
+      }
+    }
+  },
+  "notes": [
+    "264 total frames: 4 characters × 2 appearance modes × 3 animation states × 11 frames; each has PNG and WebP versions.",
+    "All 512x512 frames are upscaled from generated overview sheets; not native high-resolution drawings.",
+    "The speaker mouth sequence mimics speech; it does not synchronize to actual audio phonemes.",
+    "Scene/background is pure black (#000000); images have no alpha transparency.",
+    "Use setCharacter(human|cat|tanggelad|rocky) and setMode(modern|socrates); older human-only setMode calls remain valid."
+  ],
+  "renderSizeSuggestion": {
+    "cssWidth": 256,
+    "cssHeight": 256,
+    "note": "Use 512x512 source and render around 220-280 CSS px for sharper display on high-DPI screens."
+  },
+  "tuning": {
+    "avatarScale": 0.7,
+    "horizontalMotionFactor": 0.4,
+    "verticalMotionFactor": 0.75,
+    "notes": "Frames were re-centered to reduce left-right drift and exported at 512x512 for sharper browser rendering."
+  },
+  "sources": {
+    "human": "overview.png",
+    "cat": "overview_cat.png",
+    "combined": "overview_all.jpg"
+  },
+  "defaultCharacter": "human",
+  "defaultMode": "modern",
+  "characters": {
+    "human": {
+      "label": "美麗老師",
+      "modes": {
+        "modern": "modern",
+        "socrates": "socrates"
+      }
+    },
+    "cat": {
+      "label": "小白貓",
+      "modes": {
+        "modern": "cat-modern",
+        "socrates": "cat-socrates"
+      }
+    },
+    "tanggelad": {
+      "label": "湯格拉底",
+      "modes": {
+        "modern": "tanggelad-modern",
+        "socrates": "tanggelad-socrates"
+      }
+    },
+    "rocky": {
+      "label": "小黃狗",
+      "modes": {
+        "modern": "rocky-modern",
+        "socrates": "rocky-socrates"
+      }
+    }
+  }
+}

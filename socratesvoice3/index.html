@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#F6F8F5" />
+    <meta name="description" content="以語音與蘇格拉底式 AI 對話的純前端工具" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; connect-src 'self' https://api.openai.com https://api.x.ai https://generativelanguage.googleapis.com https://air.cgu.edu.tw https://www.googleapis.com; object-src 'none'; base-uri 'self'; frame-ancestors 'none'" />
+    <link rel="stylesheet" href="./css/hologram.css?v=caption-sync" />
+    <title>長庚大學｜AI 互動導師</title>
+  <link rel="stylesheet" href="./css/app.css?v=hologram" />
+  </head>
+  <body>
+    <svg class="svg-symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><symbol id="i-cap" viewBox="0 0 24 24"><path d="M2 9 12 4l10 5-10 5L2 9Zm4 2v5c3 3 9 3 12 0v-5m4-2v6"/></symbol>
+<symbol id="i-board" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21l4-4 4 4M7 12l3-3 3 3 4-5"/></symbol>
+<symbol id="i-book" viewBox="0 0 24 24"><path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1Zm0 0v14"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="2" fill="white"/><circle cx="15" cy="12" r="2" fill="white"/><circle cx="10" cy="17" r="2" fill="white"/></symbol>
+<symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 1 3 7m-3-7V5m0 7h7m2-5v5l4 2"/></symbol>
+<symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11v1a7 7 0 0 0 14 0v-1m-7 8v3m-3 0h6"/></symbol>
+<symbol id="i-stop" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></symbol>
+<symbol id="i-send" viewBox="0 0 24 24"><path d="m4 11 16-7-7 16-2-7-7-2Zm7 2 9-9"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></symbol>
+<symbol id="i-volume" viewBox="0 0 24 24"><path d="M3 9h4l5-4v14l-5-4H3V9Zm13-1a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+<symbol id="i-hologram" viewBox="0 0 24 24"><path d="m12 3 8 5-8 5-8-5 8-5Zm-8 9 8 5 8-5m-16 4 8 5 8-5"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+<symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol></svg>
+    <div class="app-shell">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark"><svg class="ui-icon" aria-hidden="true"><use href="#i-cap"/></svg></div>
+          <div><p>長庚大學</p><h1>AI 互動導師</h1></div>
+        </div>
+        <div class="topbar-actions">
+          <button class="nav-button" id="board-toggle" type="button" title="白板" aria-label="白板"><svg class="ui-icon" aria-hidden="true"><use href="#i-board"/></svg><span>白板</span></button>
+          <button class="nav-button" id="lesson-toggle" type="button" title="教材" aria-label="教材"><svg class="ui-icon" aria-hidden="true"><use href="#i-book"/></svg><span>教材</span></button>
+          <button class="nav-button" id="menu-toggle" type="button" title="對話紀錄" aria-label="對話紀錄"><svg class="ui-icon" aria-hidden="true"><use href="#i-history"/></svg><span>對話紀錄</span></button>
+          <button class="nav-button" id="hologram-toggle" type="button" title="全息投影（H）" aria-label="全息投影" aria-pressed="false"><svg class="ui-icon" aria-hidden="true"><use href="#i-hologram"/></svg><span>全息投影</span></button>
+          <button class="nav-button" id="settings-toggle" type="button" title="設定" aria-label="設定"><svg class="ui-icon" aria-hidden="true"><use href="#i-settings"/></svg><span>設定</span></button>
+          <button type="button" class="api-badge" id="api-badge" title="開啟連線設定"><span></span><strong>尚未設定金鑰</strong></button>
+        </div>
+          <div class="mentor-tools">
+                          <label class="character-select"><span class="sr-only">人物角色</span><select id="avatar-character"><option value="human">美麗老師</option><option value="cat">小白貓</option><option value="tang">湯格拉底</option><option value="rocky">小黃狗</option></select></label>
+
+            <button class="small-button preview-button" id="tang-preview" type="button" title="試聽角色開場詞"><svg class="ui-icon" aria-hidden="true"><use href="#i-volume"/></svg><span id="preview-label">試聽開場詞</span></button>
+            <div id="mode-segments" class="mode-segments" role="group" aria-label="對話模式">
+              <button type="button" data-mode="general" aria-pressed="false">一般對話</button>
+              <button type="button" data-mode="socratic" aria-pressed="false">蘇格拉底引導</button>
+              <button type="button" data-mode="guided" aria-pressed="false">引導思考</button>
+            </div>
+            <select id="conversation-mode" hidden aria-label="對話模式"><option value="general">一般對話</option><option value="socratic">蘇格拉底引導</option><option value="guided">引導思考／釐清</option></select>
+          </div>
+      </header>
+
+      <main>
+        <dialog class="settings-panel" id="settings-panel" aria-labelledby="settings-title" hidden>
+          <div class="panel-heading"><h2 id="settings-title">設定</h2><button class="icon-button" id="settings-close" type="button" aria-label="關閉設定" title="關閉設定"><svg class="ui-icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+          <div class="settings-tabs" role="tablist" aria-label="設定分類">
+            <button id="tab-quick" role="tab" aria-controls="settings-quick" aria-selected="true">快速設定</button>
+            <button id="tab-models" role="tab" aria-controls="settings-models" aria-selected="false" tabindex="-1">各功能模型</button>
+            <button id="tab-search" role="tab" aria-controls="settings-search" aria-selected="false" tabindex="-1">搜尋金鑰</button>
+            <button id="tab-voice" role="tab" aria-controls="settings-voice" aria-selected="false" tabindex="-1">語音與角色</button>
+          </div>
+          <section id="settings-quick" role="tabpanel" aria-labelledby="tab-quick">
+            <h3>供應商金鑰管理</h3>
+          <div class="settings-grid">
+            <label class="field">
+              <span>AI 供應商</span>
+              <select id="provider-select"></select>
+            </label>
+            <label class="field field-wide">
+              <span>API Key</span>
+              <div class="key-row">
+                <input id="api-key" type="password" autocomplete="off" spellcheck="false" placeholder="貼上你的 API Key" />
+                <button class="small-button" id="toggle-key" type="button">顯示</button>
+                <button class="small-button danger" id="clear-key" type="button">清除金鑰</button>
+              </div>
+              <small id="key-hint">金鑰只會送到你選定的服務。請設定 API 限制與配額。</small>
+              <small>取得金鑰：<a href="https://platform.openai.com/api-keys" target="_blank" rel="noreferrer">OpenAI</a> · <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer">Google AI Studio</a></small>
+            </label>
+            <label class="check-row field-wide"><input id="remember-key" type="checkbox" /> <span>記住此瀏覽器的 API Key</span></label>
+            <label class="field field-wide">
+              <span>API Base URL</span>
+              <input id="base-url" type="url" spellcheck="false" />
+            </label>
+            <label class="field">
+              <span>預設模型 ID</span>
+              <input id="model-id" type="text" spellcheck="false" placeholder="例如 gemini-flash-lite-latest" />
+            </label>
+            <label class="field">
+              <span>推理程度（CGU）</span>
+              <select id="reasoning-effort"><option value="low">低</option><option value="medium" selected>中</option><option value="high">高</option></select>
+            </label>
+          </div>
+          <p class="provider-hint" id="provider-hint"></p>
+          <div class="settings-actions">
+            <button class="button secondary" id="test-provider" type="button">測試 Key 並讀取模型</button>
+            <button class="button secondary" id="test-connection" type="button">測試模型連線</button>
+          </div>
+          <div class="model-results" id="model-results" aria-live="polite"></div>
+
+            <div class="settings-actions"><button type="button" class="small-button" id="apply-model-all">套用到所有功能</button><span id="connection-result" class="connection-result" role="status" hidden></span></div>
+            <p class="privacy-note">金鑰預設只保留在目前分頁的記憶體。啟用記住功能後會保存在此瀏覽器。<a href="./Socrates_Voice_AI_Spec.md" target="_blank" rel="noreferrer">開發規格</a></p>
+          </section>
+          <section id="settings-models" role="tabpanel" aria-labelledby="tab-models" hidden><div id="feature-settings"></div></section>
+          <section id="settings-search" role="tabpanel" aria-labelledby="tab-search" hidden>
+          <section class="feature-settings"><h3>Google 搜尋服務金鑰</h3><p class="provider-hint">搜尋引擎需要另外的 Google 搜尋 API Key 和 CX。各功能模型中的 Google Search 模型負責產生關鍵詞及整理結果。</p><div class="settings-grid">
+            <label class="field field-wide">
+              <span>Google 搜尋 API Key（Programmable Search）</span>
+              <div class="key-row">
+                <input id="search-api-key" type="password" autocomplete="off" spellcheck="false" placeholder="可選：貼上 Google 搜尋 API Key" />
+                <button class="small-button" id="toggle-search-key" type="button">顯示</button>
+                <button class="small-button danger" id="clear-search-key" type="button">清除金鑰</button>
+              </div>
+              <small>搜尋金鑰只用於目前瀏覽器；需要啟用 Programmable Search JSON API。</small>
+              <small><a href="https://programmablesearchengine.google.com/" target="_blank" rel="noreferrer">設定搜尋引擎與 CX</a></small>
+            </label>
+            <label class="field">
+              <span>搜尋引擎 ID（CX）</span>
+              <input id="search-engine-id" type="text" autocomplete="off" spellcheck="false" placeholder="例如：0123456789abcdef" />
+            </label>
+            <label class="check-row field-wide"><input id="remember-search-key" type="checkbox" /> <span>在此瀏覽器保存搜尋 Key（預設關閉）</span></label>
+          </div></section>
+
+          </section>
+          <section id="settings-voice" role="tabpanel" aria-labelledby="tab-voice" hidden>
+            <div class="voice-settings">
+              <label class="field"><span>語言</span><select id="language"><option value="zh-TW">繁體中文（台灣）</option><option value="en-US">English（US）</option></select></label>
+              <label class="field" id="recognition-mode-field" hidden><span>語音轉寫</span><select id="recognition-mode"><option value="local">本機 Whisper</option><option value="browser">瀏覽器（網路）</option></select></label>
+              <label class="field"><span>朗讀聲音</span><select id="voice-select"><option value="">系統預設</option></select></label>
+              <label class="field rate-field"><span>朗讀速度 <output id="rate-value">0.9</output></span><input id="speech-rate" type="range" min="0.7" max="1.2" step="0.1" value="0.9" /></label>
+              <p id="tang-voice-info" hidden>湯格拉底使用專屬公仔與湯校長 AI 合成語音，主要支援中文。預錄句子的語速固定。</p>
+              <button class="small-button" id="tang-preview" type="button">試聽角色開場詞</button>
+              <p id="tang-playback-status" role="status" hidden></p>
+
+              <label class="field"><span>人物角色</span><select id="settings-character" aria-label="設定人物角色"></select></label>
+              <button type="button" class="small-button" id="settings-preview"><svg class="ui-icon" aria-hidden="true"><use href="#i-volume"/></svg>試聽開場詞</button>
+            </div>
+          </section>
+        </dialog>
+
+        <dialog class="quick-menu" id="quick-menu" aria-labelledby="history-title" hidden>
+          <div class="panel-heading"><h2 id="history-title">對話紀錄</h2><button class="icon-button" id="menu-close" type="button" aria-label="關閉對話紀錄" title="關閉對話紀錄"><svg class="ui-icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+          <div id="history-messages" class="history-messages"></div>
+          <div class="history-actions"><button class="small-button danger" id="clear-conversation" type="button">清除全部對話紀錄</button></div>
+        </dialog>
+        <dialog class="confirmation" id="clear-dialog" aria-labelledby="clear-title">
+          <h2 id="clear-title">清除全部對話紀錄？</h2>
+          <p>這也會清除這次的白板內容和教材討論紀錄。</p>
+          <form method="dialog"><button class="small-button" value="cancel" autofocus>取消</button><button class="small-button danger" value="clear">確認清除</button></form>
+        </dialog>
+
+        <section class="hero" aria-labelledby="mentor-name">
+          <div class="avatar-stage" id="avatar-stage" data-state="idle" data-variant="socratic">
+            <div class="avatar-glow" aria-hidden="true"></div>
+            <div class="portrait-ring" aria-hidden="true"></div>
+            <div class="avatar-surface" id="avatar-surface">
+            <img id="avatar-image" class="avatar-image" width="256" height="256" alt="AI 語音助教角色動畫" decoding="async" />
+            <div class="socrates greek-woman" aria-label="希臘風格女性蘇格拉底式 AI 頭像" role="img">
+              <div class="wheat-crown" aria-hidden="true"><span class="wheat-sprig wheat-one"></span><span class="wheat-sprig wheat-two"></span><span class="wheat-sprig wheat-three"></span><span class="wheat-sprig wheat-four"></span></div>
+              <div class="hair-back"></div><div class="shoulders"></div><div class="neck"></div>
+              <div class="head"><div class="hair"></div><div class="brow brow-left"></div><div class="brow brow-right"></div><div class="eye eye-left"></div><div class="eye eye-right"></div><div class="cheek cheek-left"></div><div class="cheek cheek-right"></div><div class="nose"></div><div class="mouth"></div></div>
+            </div>
+            </div>
+            <div class="waveform" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+            <div class="sr-only" id="avatar-caption">待命</div>
+          </div>
+
+          <div class="mentor-intro"><h2 id="mentor-name">美麗老師</h2><div class="status-line" role="status"><span class="status-dot" id="status-dot"></span><span id="status-label">待命</span><span class="thinking-dots" aria-hidden="true"><i></i><i></i><i></i></span></div></div>
+          <p class="status-detail" id="status-detail">點一下麥克風，或直接打字跟我聊聊吧。</p>
+          <div class="mic-feedback" id="mic-feedback" aria-live="polite" hidden><strong id="interim-label">尚未開始</strong><span id="interim-text"></span></div>
+          <div id="setup-notice" class="setup-notice" hidden><span>先設定 CGU API 金鑰，就可以開始聊天囉！</span><button id="setup-settings" class="small-button" type="button">前往設定 <svg class="ui-icon" aria-hidden="true"><use href="#i-arrow"/></svg></button></div>
+          <div class="voice-turn" id="voice-turn" aria-live="polite" hidden>
+            <article class="bubble student" id="voice-transcript-bubble" hidden><span>你</span><p id="voice-transcript"></p></article>
+            <article class="bubble assistant" id="voice-reply-bubble" hidden><div class="bubble-heading"><span>AI 導師</span><button class="small-button" id="replay-speaking" type="button" hidden><svg class="ui-icon" aria-hidden="true"><use href="#i-volume"/></svg>重新朗讀</button></div><p id="voice-reply"></p></article>
+          </div>
+          <div class="suggestions" id="quick-prompts" aria-label="快速提問">
+            <button type="button" data-prompt="讀長庚資工以後有哪些出路？">讀長庚資工有哪些出路？ <svg class="ui-icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+            <button type="button" data-prompt="用蘇格拉底方式引導我理解二分搜尋。">用提問理解二分搜尋 <svg class="ui-icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+            <button type="button" data-prompt="我想了解長庚大學的校園生活。">認識長庚校園 <svg class="ui-icon" aria-hidden="true"><use href="#i-arrow"/></svg></button>
+          </div>
+          <div class="secondary-controls">
+            <button class="small-button" id="stop-speaking" type="button" hidden>停止朗讀</button>
+            <button class="small-button" id="retry-button" type="button" hidden>重試</button>
+          </div>
+        <aside class="consent" id="consent" hidden>
+          <strong>開始前請確認</strong>
+          <p>使用本機 Whisper 時，錄音會在這台電腦轉寫，音訊只保留在記憶體中。使用瀏覽器語音辨識時，音訊可能由瀏覽器的遠端服務處理。轉寫文字、對話內容及你主動送出分析的白板畫面會送到所選模型服務。使用網路搜尋時，查詢會送到 Google Search，結果摘要會由所選模型整理。</p>
+          <button class="button" id="consent-accept" type="button">我了解，開始使用</button>
+        </aside>
+
+        </section>
+
+        <section class="controls" aria-label="語音、文字與搜尋">
+          <div class="command-dock">
+            <button class="dock-search" id="search-toggle" type="button" aria-pressed="false" aria-label="切換網路搜尋" title="切換網路搜尋"><svg class="ui-icon" aria-hidden="true"><use href="#i-search"/></svg><span>網路搜尋</span></button>
+            <label class="composer"><span class="sr-only" id="composer-label">輸入訊息</span><textarea id="manual-input" rows="1" maxlength="2000" placeholder="輸入你的問題…" aria-describedby="composer-hint"></textarea></label>
+            <button class="icon-button clear-input" id="clear-input" type="button" title="清空輸入框" aria-label="清空輸入框" hidden><svg class="ui-icon" aria-hidden="true"><use href="#i-close"/></svg></button>
+            <button class="icon-button send-button" id="send-manual" type="button" title="送出" aria-label="送出"><svg class="ui-icon" aria-hidden="true"><use href="#i-send"/></svg></button>
+            <div class="primary-controls">
+              <button class="start-button" id="start-button" type="button" aria-label="開始收音" title="開始收音"><svg class="ui-icon" aria-hidden="true"><use href="#i-mic"/></svg><span id="start-label">點擊說話</span></button>
+              <button class="stop-button" id="stop-button" type="button" aria-label="停止收音並送出" title="停止收音並送出" hidden disabled><svg class="ui-icon" aria-hidden="true"><use href="#i-stop"/></svg><span>停止</span></button>
+            </div>
+          </div>
+          <p class="composer-hint" id="composer-hint">Enter 送出 · Shift + Enter 換行</p>
+          <p class="interrupt-hint" id="interrupt-hint" hidden>朗讀中可用空白鍵打斷；啟用人聲打斷時也可以直接說話。</p>
+        </section>
+      </main>
+    </div>
+    <section id="hologram-screen" class="hologram-screen" aria-label="全息投影舞台" hidden>
+      <div id="hologram-stage" class="hologram-stage" data-captions="right">
+        <div id="hologram-avatar" class="hologram-avatar"></div>
+        <div class="hologram-subtitles">
+          <p id="hologram-status"></p>
+          <p id="hologram-question"></p>
+          <p id="hologram-reply"></p>
+        </div>
+        <div class="projection-guide" aria-hidden="true"></div>
+      </div>
+      <div id="hologram-controls" class="hologram-controls" aria-label="投影控制" hidden>
+        <button id="hologram-exit" type="button" title="退出投影（Esc）">退出投影</button>
+        <button id="hologram-calibrate" type="button" aria-controls="hologram-calibration" aria-expanded="false" title="光學校正（C）"><svg class="ui-icon" aria-hidden="true"><use href="#i-settings"/></svg>校正</button>
+        <button id="hologram-mic" type="button" title="切換麥克風（空白鍵）"><svg class="ui-icon" aria-hidden="true"><use href="#i-mic"/></svg><span>麥克風</span></button>
+      </div>
+      <section id="hologram-calibration" class="hologram-calibration" aria-labelledby="calibration-title" hidden>
+        <div class="calibration-heading"><h2 id="calibration-title">光學校正</h2><button type="button" id="hologram-calibration-close" title="關閉校正（Esc）" aria-label="關閉校正"><svg class="ui-icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+        <div class="calibration-grid">
+          <label><input name="flipX" type="checkbox"> 水平翻轉</label>
+          <label><input name="flipY" type="checkbox"> 垂直翻轉</label>
+          <label>旋轉角度<select name="rotation"><option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option></select></label>
+          <label>字幕位置<select name="captions"><option value="right">右側</option><option value="left">左側</option><option value="below">下方</option><option value="off">關閉</option></select></label>
+          <label>角色大小<output></output><input name="scale" type="range" min="45" max="155"></label>
+<label>水平偏移<output></output><input name="offsetX" type="range" min="-45" max="45"></label>
+<label>垂直偏移<output></output><input name="offsetY" type="range" min="-45" max="45"></label>
+<label>對比度<output></output><input name="contrast" type="range" min="75" max="185"></label>
+<label>亮度<output></output><input name="brightness" type="range" min="45" max="145"></label>
+<label>柔邊範圍<output></output><input name="featherMask" type="range" min="0" max="45"></label>
+<label>文字大小<output></output><input name="textSize" type="range" min="60" max="145"></label>
+<label>文字亮度<output></output><input name="opacity" type="range" min="30" max="100"></label>
+          <label>字幕色調<select name="color"><option value="white">暖白</option><option value="amber">琥珀金</option><option value="blue">青藍</option></select></label>
+        </div>
+        <button id="hologram-reset" type="button">重設為預設值</button>
+      </section>
+    </section>
+    <script type="module" src="./js/app.js?v=continuous-voice-input"></script>
+  </body>
+</html>
