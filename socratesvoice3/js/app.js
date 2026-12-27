@@ -113,7 +113,7 @@ const state = new ConversationState((next, detail) => {
   el.statusDetail.textContent = detail || (next === STATES.SPEAKING && !settings.interruptMode ? 'AI 正在朗讀，播放完成後才會繼續收音。' : fallback)
   $('mic-feedback').hidden = next !== STATES.LISTENING
   el.stopSpeaking.hidden = next !== STATES.SPEAKING
-  el.startLabel.textContent = next === STATES.SPEAKING ? '停止朗讀' : '點擊說話'
+  el.startLabel.textContent = next === STATES.SPEAKING ? '停止朗讀' : next === STATES.THINKING ? '思考中' : '點擊說話'
   el.avatarStage.dataset.state = next
   avatar.setState(next)
   if (next !== STATES.SPEAKING) lipSync.stop()
@@ -137,7 +137,13 @@ function config(feature = 'chat') { return featureConfig(settings, feature) }
 function providerTestConfig() { return { provider: settings.provider, apiKey: settings.apiKey, baseUrl: settings.baseUrl, modelId: settings.modelId, reasoningEffort: settings.reasoningEffort } }
 function searchConfig() { return { apiKey: settings.searchApiKey, engineId: settings.searchEngineId } }
 
-const MODE_LABELS = { socratic: '蘇格拉底引導', guided: '引導思考／釐清', general: '一般對話' }
+const MODE_LABELS = { socratic: '蘇格拉底引導', guided: '引導思考', general: '一般對話' }
+const QUICK_PROMPTS = {
+  general: ['認識長庚的校園生活', '讀長庚資工有哪些出路？', '資工新生可以先學什麼？'],
+  socratic: ['用提問引導我理解二分搜尋', '排序為什麼會影響搜尋效率？', '用提問幫我比較堆疊與佇列'],
+  guided: ['一步步推導二分搜尋', '帶我拆解遞迴的基本情況', '帶我分析雙層迴圈的時間複雜度'],
+}
+
 function modeLabel(mode) { return MODE_LABELS[mode] || MODE_LABELS.socratic }
 
 function recordModeChange(previousMode, nextMode, source) {
@@ -694,7 +700,10 @@ function renderConnection() {
   const verified = configured && connectionCheck?.target === connectionFor(chat) ? connectionCheck.status : ''
   const badge = $('api-badge')
   badge.dataset.status = verified || (configured ? 'ready' : 'missing')
-  badge.querySelector('strong').textContent = verified === 'connected' ? '已連線' : verified === 'error' ? '連線失敗' : configured ? '已設定金鑰' : '尚未設定金鑰'
+  const label = verified === 'connected' ? '已連線' : verified === 'error' ? '連線失敗' : configured ? '已設定金鑰' : '尚未設定金鑰'
+  badge.querySelector('strong').textContent = label
+  badge.setAttribute('aria-label', `${label}，開啟設定`)
+  badge.title = `${label} · 開啟設定`
   $('setup-notice').hidden = configured
   const result = $('connection-result')
   const status = connectionCheck?.target === connectionFor(providerTestConfig()) ? connectionCheck.status : ''
@@ -982,7 +991,12 @@ function renderConversation() {
   $('voice-transcript-bubble').hidden = !lastUser
   $('voice-reply-bubble').hidden = !lastAssistant
   $('voice-transcript').textContent = lastUser ? lastUser.displayContent || lastUser.content : ''
-  $('voice-reply').textContent = lastAssistant?.content || ''
+  const reply = lastAssistant?.content || ''
+  if ($('voice-reply').textContent !== reply) {
+    $('voice-reply').textContent = reply
+    const captions = $('stage-captions')
+    if (captions) captions.scrollTop = 0
+  }
   $('voice-turn').hidden = !lastUser && !lastAssistant
   hologram.update({ question: lastUser?.displayContent || lastUser?.content || '', reply: lastAssistant?.content || '' })
   $('quick-prompts').hidden = recentTurns.length > 0
@@ -1303,7 +1317,9 @@ function updateComposer() {
 
 function setSearchComposer(enabled) {
   searchComposer = enabled
-  $('search-toggle').setAttribute('aria-pressed', String(enabled))
+  const toggle = $('search-toggle')
+  toggle.setAttribute('aria-pressed', String(enabled))
+  toggle.title = enabled ? '網路搜尋（開啟）' : '網路搜尋（關閉）'
   $('composer-label').textContent = enabled ? '輸入搜尋關鍵詞' : '輸入訊息'
   $('composer-hint').textContent = enabled ? '網路搜尋模式 · Enter 搜尋 · Shift + Enter 換行' : 'Enter 送出 · Shift + Enter 換行'
   el.manual.placeholder = enabled ? '想搜尋什麼？' : '輸入你的問題…'
@@ -1394,6 +1410,12 @@ function primeVoice() {
 
 function syncMentorControls() {
   $('settings-character').value = settings.character
+  $('profile-name').textContent = characterProfile(settings.character).name
+  $('profile-mode').textContent = modeLabel(settings.mode)
+  const prompts = QUICK_PROMPTS[settings.mode] || QUICK_PROMPTS.socratic
+  $('quick-prompts').querySelectorAll('button').forEach((button, index) => {
+    button.textContent = prompts[index]
+  })
   for (const button of $('mode-segments').querySelectorAll('button')) {
     button.setAttribute('aria-pressed', String(button.dataset.mode === settings.mode))
   }
@@ -1456,7 +1478,7 @@ function handleAvatarRotation(event) {
 }
 
 function handleKeyboard(event) {
-  if (hologram.handleKey(event)) return
+  if (hologram.handleKey(event) || event.defaultPrevented) return
   if (document.documentElement.dataset.displayMode === 'hologram') return
   if (event.target?.closest?.('dialog, button')) return
   const typingTarget = event.target?.closest?.('input, textarea, select, [contenteditable="true"]')
@@ -1468,7 +1490,61 @@ function handleKeyboard(event) {
   handleAvatarRotation(event)
 }
 
+function setComposerOpen(open) {
+  $('stage-composer').hidden = !open
+  const toggle = $('keyboard-toggle')
+  toggle.setAttribute('aria-expanded', String(open))
+  if (open) el.manual.focus()
+  else toggle.focus()
+}
+
+function setupStageControls() {
+  const profile = $('stage-profile')
+  const menu = $('stage-menu')
+  const modeShortcut = $('mode-shortcut')
+  const keyboard = $('keyboard-toggle')
+  const composer = $('stage-composer')
+  keyboard.addEventListener('click', () => setComposerOpen(composer.hidden))
+  modeShortcut.addEventListener('click', () => {
+    const open = !profile.open
+    profile.open = open
+    if (open) profile.querySelector('[data-mode][aria-pressed="true"]').focus()
+  })
+
+  for (const [disclosure, other] of [[profile, menu], [menu, profile]]) {
+    disclosure.addEventListener('toggle', () => {
+      if (disclosure.open) other.open = false
+      if (disclosure === profile) modeShortcut.setAttribute('aria-expanded', String(profile.open))
+    })
+    disclosure.addEventListener('keydown', event => {
+      if (event.key !== 'Escape' || !disclosure.open) return
+      disclosure.open = false
+      disclosure.querySelector('summary').focus()
+      event.preventDefault()
+    })
+  }
+
+  document.addEventListener('click', event => {
+    if (!profile.contains(event.target) && !modeShortcut.contains(event.target)) profile.open = false
+    if (!menu.contains(event.target)) menu.open = false
+  })
+  for (const button of menu.querySelectorAll('button')) {
+    button.addEventListener('click', () => {
+      menu.querySelector('summary').focus()
+      menu.open = false
+    }, { capture: true })
+  }
+
+  document.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.key !== 'Escape' || composer.hidden) return
+    if (document.documentElement.dataset.displayMode === 'hologram' || document.querySelector('dialog[open]')) return
+    setComposerOpen(false)
+    event.preventDefault()
+  })
+}
+
 function setupCampusControls() {
+  setupStageControls()
   $('lesson-toggle').addEventListener('click', () => openBoard({ lesson: true }))
   $('api-badge').addEventListener('click', () => openSettings())
   $('setup-settings').addEventListener('click', () => openSettings(true))
@@ -1514,14 +1590,20 @@ function setupCampusControls() {
   })
   $('search-toggle').addEventListener('click', () => { setSearchComposer(!searchComposer); el.manual.focus() })
   $('clear-input').addEventListener('click', () => { el.manual.value = ''; updateComposer(); el.manual.focus() })
-  for (const button of $('quick-prompts').querySelectorAll('[data-prompt]')) {
+  const suggestions = $('quick-prompts')
+  for (const prompt of QUICK_PROMPTS.socratic) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.textContent = prompt
     button.addEventListener('click', () => {
       setSearchComposer(false)
-      el.manual.value = button.dataset.prompt
+      el.manual.value = button.textContent
       updateComposer()
-      el.manual.focus()
+      setComposerOpen(true)
     })
+    suggestions.append(button)
   }
+  suggestions.hidden = false
 }
 
 function setupEvents() {
