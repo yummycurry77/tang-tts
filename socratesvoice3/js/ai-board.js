@@ -62,170 +62,366 @@ function graphFor(action, project, parent, animate) {
   return { projectValue, bounds: [project(x, y), project(x + w, y + h)] }
 }
 
-function placeCards(cards, width, height) {
-  const placed = []
-  for (const { node, at: [x, y] } of cards) {
-    node.hidden = false
-    const w = node.offsetWidth
-    const h = node.offsetHeight
-    const left = clamp(x, 0, Math.max(0, width - w))
-    const bottom = Math.max(0, height - h)
-    const preferred = clamp(y, 0, bottom)
-    const conflicts = top => placed.some(rect =>
-      left < rect.right + 4 && left + w + 4 > rect.left && top < rect.bottom + 4 && top + h + 4 > rect.top)
-    const offsets = placed.map(rect => rect.bottom + 4).sort((a, b) => a - b)
-    const candidates = [preferred, ...offsets.filter(top => top >= preferred), 0, ...offsets.filter(top => top < preferred)]
-    const top = candidates.find(candidate => candidate <= bottom && !conflicts(candidate))
-    if (top === undefined) {
-      node.hidden = true
-      continue
+function drawGeometry(geometry, entries, project, animateStep) {
+  let graph = null;
+  let clipCount = 0;
+  for (const { action, step } of entries) {
+    const animate = step === animateStep;
+    const actionLayer = svg('g');
+    if (animate) actionLayer.classList.add('ai-board-reveal');
+    geometry.append(actionLayer);
+    const { type, x, y, w, h, x1, y1, x2, y2, color } = action;
+    switch (type) {
+      case 'axes':
+        graph = graphFor(action, project, actionLayer, animate)
+        break
+      case 'curve': {
+        if (!graph) break
+        const [[left, top], [right, bottom]] = graph.bounds
+        const clipId = geometry.id + '-clip-' + clipCount++
+        const clip = svg('clipPath', { id: clipId })
+        clip.append(svg('rect', { x: left, y: top, width: right - left, height: bottom - top }))
+        const clipped = svg('g', { 'clip-path': 'url(#' + clipId + ')' })
+        actionLayer.append(clip, clipped)
+        const points = action.points.map(point => graph.projectValue(...point))
+        // Quadratic interpolation through segment midpoints smooths sampled data without evaluating code.
+        let path = 'M' + points[0]
+        for (let i = 1; i < points.length - 1; i += 1) {
+          const [a, b] = points[i], [c, d] = points[i + 1]
+          path += 'Q' + [a, b] + ' ' + [(a + c) / 2, (b + d) / 2]
+        }
+        addPath(clipped, path + 'L' + points.at(-1), color, animate, 2.5)
+        break
+      }
+      case 'circle':
+      case 'highlight': {
+        const [left, top] = project(x, y)
+        const [right, bottom] = project(x + w, y + h)
+        const shape = type === 'circle'
+          ? svg('ellipse', { cx: (left + right) / 2, cy: (top + bottom) / 2, rx: (right - left) / 2, ry: (bottom - top) / 2, fill: 'none', stroke: color, 'stroke-width': 2.5, pathLength: 1 })
+          : svg('rect', { x: left, y: top, width: right - left, height: bottom - top, rx: 4, fill: '#f39800', 'fill-opacity': .22 })
+        if (animate && type === 'circle') shape.classList.add('ai-board-trace')
+        actionLayer.append(shape)
+        break
+      }
+      case 'arrow':
+        addArrow(actionLayer, project(x1, y1), project(x2, y2), color, animate)
+        break
+      case 'line':
+      case 'underline':
+        addPath(actionLayer, 'M' + project(x1, y1) + 'L' + project(x2, y2), color, animate)
+        break
+      case 'arc':
+        addPath(actionLayer, 'M' + project(x1, y1) + 'Q' + project(action.cx, action.cy) + ' ' + project(x2, y2), color, animate)
+        break
+      case 'polygon':
+        addPath(actionLayer, 'M' + action.points.map(point => project(...point)).join('L') + 'Z', color, animate)
+        break
+      case 'point': {
+        if (action.space === 'axes' && !graph) break
+        const [px, py] = action.space === 'axes' ? graph.projectValue(x, y) : project(x, y)
+        actionLayer.append(svg('circle', { cx: px, cy: py, r: 4, fill: color, stroke: '#fff', 'stroke-width': 1 }))
+        if (action.label) {
+          const label = svg('text', { x: px + 6, y: py - 5, fill: color, 'font-size': 12 })
+          label.textContent = action.label.replace(/\$/g, '')
+          actionLayer.append(label)
+        }
+        break
+      }
+        default:
+          break
     }
-    node.style.left = left + 'px'
-    node.style.top = top + 'px'
-    placed.push({ left, top, right: left + w, bottom: top + h })
   }
 }
 
-function drawScene(surface, steps, project, animateStep) {
-  const { width, height } = surface.getBoundingClientRect()
-  if (!width || !height) return
-  const geometry = svg('svg', { class: 'ai-board-geometry', viewBox: '0 0 ' + width + ' ' + height, 'aria-hidden': 'true' })
-  const labels = document.createElement('div')
-  labels.className = 'ai-board-labels'
+
+const storageKey = 'socrates.board.ai-cards.v1'
+const cardTypes = new Set(['math', 'text'])
+const minWidth = 110
+const minHeight = 68
+const intersects = (a, b, gap = 8) =>
+  a.x < b.x + b.width + gap && a.x + a.width + gap > b.x &&
+  a.y < b.y + b.height + gap && a.y + a.height + gap > b.y
+
+function worldAnchor(snapshot, demo, student) {
+  const { x, y, zoom, width, height } = snapshot
+  const area = { x: x - width / 2 / zoom, y: y - height / 2 / zoom, width: width / zoom, height: height / zoom }
+  if (!demo) return area
+  const right = area.x + area.width
+  const preferred = Math.max(area.x + area.width * .43, ...student.filter(box =>
+    box.maxX >= area.x && box.minX <= right &&
+    box.maxY >= area.y && box.minY <= area.y + area.height).map(box => box.maxX + 20 / zoom))
+  const left = Math.min(preferred, right - Math.min(260 / zoom, area.width * .75))
+  return { ...area, x: left, width: right - left }
+}
+
+function toWorld(action, area) {
+  const result = { ...action }
+  for (const key of ['x', 'x1', 'x2', 'cx']) {
+    if (key in action) result[key] = area.x + action[key] * area.width
+  }
+  for (const key of ['y', 'y1', 'y2', 'cy']) {
+    if (key in action) result[key] = area.y + action[key] * area.height
+  }
+  if ('w' in action) result.w = action.w * area.width
+  if ('h' in action) result.h = action.h * area.height
+  if (action.type === 'polygon') result.points = action.points.map(([x, y]) => [area.x + x * area.width, area.y + y * area.height])
+  return result
+}
+
+function separateCards(plan, anchor) {
   const cards = []
-  let graph = null
-
-  function addCard(action, at, animate, point = false) {
-    const node = document.createElement('div')
-    node.className = 'ai-board-card'
-    if (point) node.classList.add('ai-board-point-label')
-    if (animate) node.classList.add('ai-board-reveal')
-    node.style.color = action.color
-    if (action.type === 'math') {
-      if (action.label) {
-        const heading = document.createElement('strong')
-        heading.textContent = action.label
-        node.append(heading)
-      }
-      const formula = document.createElement('span')
-      renderFormula(formula, action.latex)
-      node.append(formula)
-    } else {
-      renderMath(node, action.text ?? action.label)
+  const geometry = []
+  let plot = null
+  const point = (x, y) => [anchor.x + x * anchor.width, anchor.y + y * anchor.height]
+  function card(id, step, kind, x, y, width, height, content) {
+    const start = { x, y, width: Math.max(minWidth, width), height: Math.max(minHeight, height) }
+    // Offset the initial layout once. Pan and zoom never reflow the world.
+    for (const other of [...cards].sort((a, b) => a.home.y - b.home.y)) {
+      if (intersects(start, other.home)) start.y = other.home.y + other.home.height + 8
     }
-    labels.append(node)
-    cards.push({ node, at })
+    const item = { id, step, kind, home: start, ...start, ...content, removed: false, z: cards.length + 1 }
+    cards.push(item)
+    return item
   }
-
-  steps.forEach((step, index) => {
-    const animate = index === animateStep
-    const actionLayer = svg('g')
-    if (animate) actionLayer.classList.add('ai-board-reveal')
-    geometry.append(actionLayer)
-    for (const action of step.actions) {
-      const { type, x, y, w, h, x1, y1, x2, y2, color } = action
-      switch (type) {
-        case 'axes':
-          graph = graphFor(action, project, actionLayer, animate)
-          break
-        case 'curve': {
-          if (!graph) break
-          const [[left, top], [right, bottom]] = graph.bounds
-          const clipId = 'ai-board-curve-' + index + '-' + actionLayer.childElementCount
-          const clip = svg('clipPath', { id: clipId })
-          clip.append(svg('rect', { x: left, y: top, width: right - left, height: bottom - top }))
-          const clipped = svg('g', { 'clip-path': 'url(#' + clipId + ')' })
-          actionLayer.append(clip, clipped)
-          const points = action.points.map(point => graph.projectValue(...point))
-          // Quadratic interpolation through segment midpoints smooths sampled data without evaluating code.
-          let path = 'M' + points[0]
-          for (let i = 1; i < points.length - 1; i += 1) {
-            const [a, b] = points[i], [c, d] = points[i + 1]
-            path += 'Q' + [a, b] + ' ' + [(a + c) / 2, (b + d) / 2]
-          }
-          addPath(clipped, path + 'L' + points.at(-1), color, animate, 2.5)
-          break
-        }
-        case 'circle':
-        case 'highlight': {
-          const [left, top] = project(x, y)
-          const [right, bottom] = project(x + w, y + h)
-          const shape = type === 'circle'
-            ? svg('ellipse', { cx: (left + right) / 2, cy: (top + bottom) / 2, rx: (right - left) / 2, ry: (bottom - top) / 2, fill: 'none', stroke: color, 'stroke-width': 2.5, pathLength: 1 })
-            : svg('rect', { x: left, y: top, width: right - left, height: bottom - top, rx: 4, fill: '#f39800', 'fill-opacity': .22 })
-          if (animate && type === 'circle') shape.classList.add('ai-board-trace')
-          actionLayer.append(shape)
-          break
-        }
-        case 'arrow':
-          addArrow(actionLayer, project(x1, y1), project(x2, y2), color, animate)
-          break
-        case 'line':
-        case 'underline':
-          addPath(actionLayer, 'M' + project(x1, y1) + 'L' + project(x2, y2), color, animate)
-          break
-        case 'arc':
-          addPath(actionLayer, 'M' + project(x1, y1) + 'Q' + project(action.cx, action.cy) + ' ' + project(x2, y2), color, animate)
-          break
-        case 'polygon':
-          addPath(actionLayer, 'M' + action.points.map(point => project(...point)).join('L') + 'Z', color, animate)
-          break
-        case 'point': {
-          if (action.space === 'axes' && !graph) break
-          const [px, py] = action.space === 'axes' ? graph.projectValue(x, y) : project(x, y)
-          if (px < 0 || px > width || py < 0 || py > height) break
-          actionLayer.append(svg('circle', { cx: px, cy: py, r: 4, fill: color, stroke: '#ffffff', 'stroke-width': 1 }))
-          if (action.label) addCard(action, [px + 4, py + 4], animate, true)
-          break
-        }
-        case 'math':
-        case 'text': {
-          const [px, py] = project(x, y)
-          if (px >= 0 && px <= width && py >= 0 && py <= height) addCard(action, [px, py], animate)
-          break
-        }
+  for (const [step, detail] of plan.steps.entries()) {
+    const stepCards = []
+    const arrows = []
+    for (const [index, action] of detail.actions.entries()) {
+      const id = step + '-' + index
+      if (cardTypes.has(action.type)) {
+        const [x, y] = point(action.x, action.y)
+        const w = Math.min(250, anchor.width * .75)
+        const item = card(id, step, action.type, x - (plan.mode === 'demo' ? Math.max(0, action.x * anchor.width + w - anchor.width) : 0),
+          y, w, action.type === 'math' ? 86 : 110, { action })
+        stepCards.push(item)
+        continue
+      }
+      const entry = { action, step }
+      if (action.type === 'axes' || (plan.mode === 'demo' && !plot)) {
+        const [x, y] = point(0, 0)
+        plot = card(id, step, 'graph', x, y, Math.min(440, anchor.width), Math.min(290, anchor.height), { entries: [] })
+        stepCards.push(plot)
+      }
+      if (action.type === 'axes' || action.type === 'curve' || action.space === 'axes' || (plan.mode === 'demo' && plot)) {
+        plot?.entries.push(entry)
+      } else {
+        const mark = { ...entry, action: toWorld(action, anchor) }
+        geometry.push(mark)
+        if (action.type === 'arrow') arrows.push(mark)
       }
     }
-  })
-  surface.replaceChildren(geometry, labels)
-  placeCards(cards, width, height)
-  return () => {
-    const bounds = surface.getBoundingClientRect()
-    placeCards(cards, bounds.width, bounds.height)
+    if (detail.caption) {
+      const reference = stepCards[0]
+      const [x, y] = reference ? [reference.home.x, reference.home.y + reference.home.height + 8] : point(.04, .06)
+      card(step + '-caption', step, 'caption', x, y, Math.min(245, anchor.width * .85), 90, { text: detail.caption })
+    }
+    for (const arrow of arrows) {
+      const { x2: x, y2: y } = arrow.action
+      const distance = item => {
+        const [ax, ay] = point(item.action.x, item.action.y)
+        return Math.hypot((ax - x) / anchor.width, (ay - y) / anchor.height)
+      }
+      const target = stepCards.filter(item => cardTypes.has(item.kind)).sort((a, b) => distance(a) - distance(b))[0]
+      if (target && distance(target) <= .24) arrow.target = target
+    }
+  }
+  return { cards, geometry }
+}
+
+function cardButton(label, text, className) {
+  const button = document.createElement('button')
+  button.type = 'button'
+  button.className = className
+  button.setAttribute('aria-label', label)
+  button.title = label
+  button.textContent = text
+  return button
+}
+
+function cardNode(item, act, remove, bringToFront, canMoveBody) {
+  const node = document.createElement('article')
+  node.className = 'ai-board-card'
+  node.dataset.cardId = item.id
+  node.dataset.kind = item.kind
+  const title = { math: '數學式', text: 'AI 說明', caption: '步驟解說', graph: 'AI 示範圖' }[item.kind]
+  const header = document.createElement('header')
+  header.className = 'ai-card-header'
+  const handle = cardButton('拖曳' + title, item.action?.label || title, 'ai-card-grip')
+  const close = cardButton('移除' + title, '×', 'ai-card-close')
+  header.append(handle, close)
+  const body = document.createElement('div')
+  body.className = 'ai-card-body'
+  if (item.kind === 'graph') {
+    item.graph = svg('svg', { id: 'ai-plot-' + item.id, viewBox: '0 0 400 250', 'aria-label': title, role: 'img' })
+    body.append(item.graph)
+  } else {
+    item.content = document.createElement('div')
+    item.content.className = 'ai-card-content'
+    if (item.kind === 'math') renderFormula(item.content, item.action.latex, true)
+    else renderMath(item.content, item.text ?? item.action.text)
+    body.append(item.content)
+  }
+  const resize = cardButton('調整' + title + '大小', '', 'ai-card-resize')
+  function install(target, sizing, bodyOnly = false) {
+    target.addEventListener('pointerdown', event => {
+      if (bodyOnly && (!canMoveBody() || event.target.closest('button'))) return
+      act(event, target, item, sizing)
+    })
+    if (!bodyOnly) target.addEventListener('keydown', event => {
+      const delta = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key]
+      if (!delta) return
+      event.preventDefault()
+      event.stopPropagation()
+      bringToFront(item)
+      const step = event.shiftKey ? 24 : 6
+      resizeOrMove(item, sizing, item, delta[0] * step, delta[1] * step)
+    })
+  }
+  install(handle, false)
+  install(body, false, true)
+  install(resize, true)
+  close.addEventListener('pointerdown', event => { event.stopPropagation(); bringToFront(item, false) })
+  close.addEventListener('click', () => remove(item))
+  for (const type of ['pointerup', 'pointermove', 'pointercancel', 'click']) node.addEventListener(type, event => event.stopPropagation())
+  node.append(header, body, resize)
+  item.body = body
+  return node
+}
+
+function resizeOrMove(item, sizing, start, dx, dy) {
+  if (sizing) {
+    item.width = Math.max(minWidth, start.width + dx)
+    item.height = Math.max(minHeight, start.height + dy)
+  } else {
+    item.x = start.x + dx
+    item.y = start.y + dy
   }
 }
 
-export function createTeachingBoard({ overlay, demo, controls, captureAnchor, projectAnchor }) {
-  const demoSurface = demo.querySelector('.ai-board-surface')
+export function createTeachingBoard({ overlay, controls, captureAnchor, worldToScreen, getZoom, canMoveBody, getStudentBounds }) {
   const toggle = controls.querySelector('[data-ai-notes="toggle"]')
+  const reset = controls.querySelector('[data-ai-notes="reset"]')
   const previous = controls.querySelector('[data-ai-notes="previous"]')
   const next = controls.querySelector('[data-ai-notes="next"]')
   const replay = controls.querySelector('[data-ai-notes="replay"]')
   const caption = controls.querySelector('.ai-board-caption')
-  let plan = null
-  let anchor = null
-  let index = 0
+  const svgLayer = svg('svg', { id: 'ai-world-marks', class: 'ai-board-geometry', 'aria-hidden': 'true' })
+  const world = document.createElement('div')
+  world.className = 'ai-board-world'
+  overlay.append(svgLayer, world)
+  let plan, anchor
+  let cards = [], geometry = []
+  let index = 0, z = 0
   let visible = false
-  let timer = 0
-  let frame = 0
-  let sceneKey = ''
-  let reposition = null
+  let timer = 0, frame = 0
   let animateStep = -1
+  let gesture = null
+
+  const current = item => item.step <= index && !item.removed
+  const project = (x, y) => {
+    const pt = worldToScreen(x, y)
+    return [pt.x, pt.y]
+  }
+
+  function save() {
+    try {
+      if (!plan) { localStorage.removeItem(storageKey); return }
+      const layout = Object.fromEntries(cards.map(({ id, x, y, width, height, removed, z }) => [id, { x, y, width, height, removed, z }]))
+      localStorage.setItem(storageKey, JSON.stringify({ plan, anchor, index, visible, layout }))
+    } catch { /* Storage may be unavailable. */ }
+  }
+
+  function bringToFront(item, commit = true) {
+    for (const other of cards) other.node.classList.toggle('is-selected', item === other)
+    item.z = ++z
+    item.node.style.zIndex = item.z
+    if (commit) { refresh(); queueMicrotask(save) }
+  }
+
+  function startGesture(event, handle, item, sizing) {
+    event.stopPropagation()
+    if (event.button !== 0 || gesture) return
+    event.preventDefault()
+    clearTimeout(timer)
+    handle.focus({ preventScroll: true })
+    bringToFront(item, false)
+    handle.setPointerCapture(event.pointerId)
+    gesture = { id: event.pointerId, item, handle, sizing, start: { ...item }, x: event.clientX, y: event.clientY }
+  }
+
+  overlay.addEventListener('pointermove', moveGesture, true)
+  overlay.addEventListener('pointerup', endGesture, true)
+  overlay.addEventListener('pointercancel', endGesture, true)
+  overlay.addEventListener('lostpointercapture', endGesture, true)
+  window.addEventListener('blur', () => {
+    if (!gesture) return
+    const { handle, id } = gesture
+    if (handle.hasPointerCapture(id)) handle.releasePointerCapture(id)
+    gesture = null
+    save()
+  })
+  function moveGesture(event) {
+    if (gesture?.id !== event.pointerId) return
+    event.preventDefault()
+    const { item, start, sizing, x, y } = gesture
+    resizeOrMove(item, sizing, start, (event.clientX - x) / getZoom(), (event.clientY - y) / getZoom())
+    refresh()
+  }
+  function endGesture(event) {
+    if (gesture?.id !== event.pointerId) return
+    gesture = null
+    save()
+  }
+
+  function edge(entry) {
+    if (!entry.target || !current(entry.target)) return entry
+    const box = entry.target
+    const { action } = entry
+    const { x1: sx, y1: sy } = action
+    const cx = box.x + box.width / 2
+    const cy = box.y + box.height / 2
+    const scale = Math.min(box.width / 2 / Math.abs(sx - cx), box.height / 2 / Math.abs(sy - cy), 1)
+    const x2 = cx + (sx - cx) * scale
+    const y2 = cy + (sy - cy) * scale
+    return { ...entry, action: { ...action, x2, y2 } }
+  }
+
+  function sizeCard(item) {
+    if (!item.content) return
+    const { body, content } = item
+    const math = item.kind === 'math'
+    content.style.width = math ? 'max-content' : body.clientWidth + 'px'
+    const size = Math.min(2.4, body.clientWidth / Math.max(1, content.offsetWidth), body.clientHeight / Math.max(1, content.offsetHeight))
+    content.style.transform = 'scale(' + Math.max(.01, math ? size : Math.min(size, 1.35)) + ')'
+  }
 
   function layout() {
     frame = 0
     if (!visible || !plan) return
-    const surface = plan.mode === 'demo' ? demoSurface : overlay
-    const { width, height } = surface.getBoundingClientRect()
-    if (!width || !height) return
-    const project = plan.mode === 'demo'
-      ? (x, y) => [x * width, y * height]
-      : (x, y) => projectAnchor(anchor, x, y)
-    const corners = [project(0, 0), project(1, 1)]
-    const key = JSON.stringify([width, height, corners, index])
-    if (key === sceneKey) return
-    sceneKey = key
-    reposition = drawScene(surface, plan.steps.slice(0, index + 1), project, animateStep)
+    const { width: clientWidth, height: clientHeight } = overlay.getBoundingClientRect()
+    const { x, y } = worldToScreen(0, 0)
+    const zoom = getZoom()
+    for (const item of cards) {
+      item.node.hidden = !current(item)
+      if (!current(item)) continue
+      const screen = worldToScreen(item.x, item.y)
+      item.node.style.transform = 'translate(' + screen.x + 'px,' + screen.y + 'px) scale(' + zoom + ')'
+      if (item.measuredWidth !== item.width || item.measuredHeight !== item.height) {
+        item.node.style.width = item.width + 'px'
+        item.node.style.height = item.height + 'px'
+        sizeCard(item)
+        item.measuredWidth = item.width
+        item.measuredHeight = item.height
+      }
+    }
+    const layerKey = JSON.stringify([x, y, getZoom(), clientWidth, clientHeight, index,
+      ...geometry.flatMap(entry => entry.target ? [entry.target.x, entry.target.y, entry.target.width, entry.target.height, entry.target.removed] : [])])
+    if (layerKey === svgLayer.dataset.layout) return
+    svgLayer.dataset.layout = layerKey
+    svgLayer.setAttribute('viewBox', '0 0 ' + Math.max(1, clientWidth) + ' ' + Math.max(1, clientHeight))
+    svgLayer.replaceChildren()
+    drawGeometry(svgLayer, geometry.filter(entry => entry.step <= index).map(edge), project, animateStep)
     animateStep = -1
   }
 
@@ -234,54 +430,123 @@ export function createTeachingBoard({ overlay, demo, controls, captureAnchor, pr
   }
 
   function update(animate = false) {
-    overlay.hidden = !visible || plan?.mode !== 'overlay'
-    demo.hidden = !visible || plan?.mode !== 'demo'
+    animateStep = animate ? index : -1
+    if (animate) delete svgLayer.dataset.layout
+    overlay.hidden = !visible || !plan
     controls.hidden = !plan
     toggle.textContent = visible ? '隱藏 AI 筆記' : '顯示 AI 筆記'
     toggle.setAttribute('aria-pressed', String(visible))
     previous.disabled = !visible || index === 0
-    next.disabled = !visible || index === (plan?.steps.length ?? 0) - 1
+    next.disabled = !visible || index >= (plan?.steps.length ?? 1) - 1
     replay.disabled = !visible
-    const step = plan?.steps[index]
-    renderMath(caption, step ? '第 ' + (index + 1) + '／' + plan.steps.length + ' 步' + (step.caption ? ' · ' + step.caption : '') : '')
-    animateStep = animate ? index : -1
-    sceneKey = ''
+    reset.disabled = !cards.length
+    renderMath(caption, plan ? '第 ' + (index + 1) + '／' + plan.steps.length + ' 步' : '')
+    for (const item of cards) {
+      if (item.graph) {
+        item.graph.replaceChildren()
+        drawGeometry(item.graph, item.entries.filter(entry => entry.step <= index), (x, y) => [28 + x * 344, 20 + y * 200], animate ? index : -1)
+      }
+      item.node.classList.toggle('ai-board-reveal', animate && item.step === index)
+    }
     refresh()
+    save()
+  }
+
+  function clear() {
+    clearTimeout(timer)
+    gesture = null
+    plan = anchor = null
+    cards = []
+    geometry = []
+    world.replaceChildren()
+    svgLayer.replaceChildren()
+    delete svgLayer.dataset.layout
+    index = 0
+    z = 0
+    visible = false
+    update()
+  }
+
+  function remove(item) {
+    clearTimeout(timer)
+    item.removed = true
+    update()
+  }
+
+  function build(value, area, saved = {}) {
+    plan = value
+    anchor = area
+    const scene = separateCards(plan, anchor)
+    cards = scene.cards
+    geometry = scene.geometry
+    for (const item of cards) {
+      const position = saved[item.id]
+      if (position) {
+        for (const key of ['x', 'y', 'width', 'height', 'z']) {
+          if (Number.isFinite(position[key])) item[key] = position[key]
+        }
+        item.width = Math.max(minWidth, item.width)
+        item.height = Math.max(minHeight, item.height)
+        item.z = clamp(Math.round(item.z), 1, 100000)
+        item.removed = position.removed === true
+      }
+      z = Math.max(z, item.z)
+      item.node = cardNode(item, startGesture, remove, bringToFront, canMoveBody)
+      item.node.style.zIndex = item.z
+      world.append(item.node)
+    }
   }
 
   function scheduleStep() {
     clearTimeout(timer)
     if (!visible || !plan || index >= plan.steps.length - 1) return
     const duration = clamp(1500 + plan.steps[index].caption.length * 75, 3000, 8000)
-    timer = setTimeout(() => {
-      index += 1
-      update(true)
-      scheduleStep()
-    }, duration)
-  }
-
-  function clear() {
-    clearTimeout(timer)
-    plan = null
-    anchor = null
-    visible = false
-    index = 0
-    overlay.replaceChildren()
-    demoSurface.replaceChildren()
-    reposition = null
-    update()
+    timer = setTimeout(() => { index += 1; update(true); scheduleStep() }, duration)
   }
 
   function show(value, snapshot) {
     const normalized = normalizeBoardPlan(value)
     if (!normalized) return false
     clear()
-    plan = normalized
-    anchor = snapshot || captureAnchor()
+    build(normalized, worldAnchor(normalized.mode === 'overlay' && snapshot ? snapshot : captureAnchor(),
+      normalized.mode === 'demo', getStudentBounds()))
     visible = true
     update(true)
     scheduleStep()
     return true
+  }
+
+  function restore() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(storageKey))
+      const value = normalizeBoardPlan(saved?.plan)
+      const area = saved?.anchor
+      if (!value || !area || !['x', 'y', 'width', 'height'].every(key => Number.isFinite(area[key])) ||
+          area.width <= 0 || area.height <= 0) return
+      build(value, area, saved.layout || {})
+      visible = saved.visible !== false
+      index = Number.isInteger(saved.index) ? clamp(saved.index, 0, plan.steps.length - 1) : 0
+      update()
+    } catch { /* Ignore legacy or damaged layouts. */ }
+  }
+
+  function bounds() {
+    if (!visible || !plan) return []
+    const boxes = cards.filter(current).map(({ x, y, width, height }) =>
+      ({ minX: x, minY: y, maxX: x + width, maxY: y + height }))
+    for (const entry of geometry) {
+      if (entry.step > index) continue
+      const { action } = edge(entry)
+      const points = action.points || []
+      const xs = [action.x, action.x1, action.x2, action.cx, ...points.map(point => point[0])].filter(Number.isFinite)
+      const ys = [action.y, action.y1, action.y2, action.cy, ...points.map(point => point[1])].filter(Number.isFinite)
+      if ('w' in action) xs.push(action.x + action.w)
+      if ('h' in action) ys.push(action.y + action.h)
+      if (xs.length && ys.length) boxes.push({
+        minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys),
+      })
+    }
+    return boxes
   }
 
   toggle.addEventListener('click', () => {
@@ -301,10 +566,13 @@ export function createTeachingBoard({ overlay, demo, controls, captureAnchor, pr
     update(true)
     scheduleStep()
   })
+  reset.addEventListener('click', () => {
+    for (const item of cards) Object.assign(item, item.home)
+    update()
+  })
   controls.querySelector('[data-ai-notes="clear"]').addEventListener('click', clear)
-  const observer = new ResizeObserver(refresh)
-  observer.observe(overlay.parentElement)
-  observer.observe(demoSurface)
-  document.fonts?.addEventListener('loadingdone', () => reposition?.())
-  return { show, clear, refresh }
+  new ResizeObserver(refresh).observe(overlay.parentElement)
+  document.fonts?.addEventListener('loadingdone', () => cards.filter(current).forEach(sizeCard))
+  window.addEventListener('pagehide', save)
+  return { show, clear, refresh, restore, bounds }
 }

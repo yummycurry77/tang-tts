@@ -14,6 +14,7 @@
 <body>
   <svg class="board-symbols" width="0" height="0" aria-hidden="true">
     <symbol id="board-cap" viewBox="0 0 24 24"><path d="m2 10 10-5 10 5-10 5zm4 2v5c4 3 8 3 12 0v-5m4-2v6"/></symbol>
+    <symbol id="board-hand" viewBox="0 0 24 24"><path d="M8 13V5a1.5 1.5 0 0 1 3 0v6-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6-3a1.5 1.5 0 0 1 3 0v5a8 8 0 0 1-8 8h-1a6 6 0 0 1-5-3l-3-5a1.5 1.5 0 0 1 2.4-1.7L8 15"/></symbol>
     <symbol id="board-pen" viewBox="0 0 24 24"><path d="m16 3 5 5M4 20l4-1L21 6l-3-3L5 16z"/></symbol>
     <symbol id="board-erase" viewBox="0 0 24 24"><path d="m4 13 9-9a2 2 0 0 1 3 0l4 4a2 2 0 0 1 0 3l-9 9H7l-3-3a3 3 0 0 1 0-4zm4-4 7 7m-4 4h10"/></symbol>
     <symbol id="board-select" viewBox="0 0 24 24"><path d="m5 3 14 10-7 1-3 6z"/></symbol>
@@ -72,6 +73,7 @@
           <button type="button" class="icon-button active" data-tool="pen" aria-pressed="true" title="畫筆" aria-label="畫筆"><svg class="icon" aria-hidden="true"><use href="#board-pen"/></svg></button>
           <button type="button" class="icon-button" data-tool="strokeEraser" aria-pressed="false" title="筆畫橡皮擦" aria-label="筆畫橡皮擦"><svg class="icon" aria-hidden="true"><use href="#board-erase"/></svg></button>
           <button type="button" class="icon-button" data-tool="select" aria-pressed="false" title="拖曳框選，從選取框內拖曳移動" aria-label="框選／移動"><svg class="icon" aria-hidden="true"><use href="#board-select"/></svg></button>
+          <button type="button" class="icon-button" data-tool="pan" aria-pressed="false" title="抓手平移（或按住空白鍵／滑鼠中鍵）" aria-label="抓手平移"><svg class="icon" aria-hidden="true"><use href="#board-hand"/></svg></button>
         </div>
         <div class="tool-group" role="group" aria-label="筆觸設定">
            <button class="color-swatch active" type="button" data-color="#1b2722" aria-pressed="true" title="黑色" aria-label="黑色"></button>
@@ -91,15 +93,17 @@
       <section class="drawing-area" aria-label="白板畫布區">
         <div class="board-surfaces">
           <div class="canvas-frame" id="canvasFrame">
-            <canvas id="board" aria-label="繪圖畫布"></canvas>
-            <div id="aiAnnotationLayer" class="ai-board-scene" aria-hidden="true" hidden></div>
+            <canvas id="board" tabindex="-1" aria-label="繪圖畫布"></canvas>
+            <div id="aiAnnotationLayer" class="ai-board-scene" aria-label="AI 教學圖層" hidden></div>
             <div class="canvas-guide" id="canvasGuide"><strong>在白板上書寫或作圖</strong><span>完成後，可以開始說話或請 AI 分析白板。</span></div>
             <textarea id="stickyEditor" aria-label="便條內容"></textarea>
           </div>
-          <section class="ai-board-demo" id="aiBoardDemo" aria-labelledby="aiBoardDemoTitle" hidden>
-            <h2 id="aiBoardDemoTitle">AI 示範白板</h2>
-            <div class="ai-board-surface"></div>
-          </section>
+          <div class="board-navigation" role="group" aria-label="白板視野">
+            <button id="zoomOut" type="button" title="Ctrl／⌘ −" aria-label="縮小">−</button>
+            <button id="zoomLevel" type="button" title="回到原點（Ctrl／⌘ 0）" aria-label="回到原點並重設為 100%">100%</button>
+            <button id="zoomIn" type="button" title="Ctrl／⌘ +" aria-label="放大">+</button>
+            <button id="fitContents" type="button">適應內容</button>
+          </div>
           <div id="status" role="status" aria-live="polite"></div>
         </div>
         <div class="ai-board-control" id="aiBoardControls" aria-label="AI 教學筆記" hidden>
@@ -109,6 +113,7 @@
             <button data-ai-notes="previous" type="button">上一步</button>
             <button data-ai-notes="next" type="button">下一步</button>
             <button data-ai-notes="replay" type="button">重播動畫</button>
+            <button data-ai-notes="reset" type="button">重設卡片位置</button>
             <button data-ai-notes="clear" type="button">清除 AI 筆跡</button>
           </div>
         </div>
@@ -221,6 +226,6 @@
   </main>
 
   <script defer src="./vendor/katex/katex.min.js"></script>
-  <script type="module" src="./js/board.js?v=board-work"></script>
+  <script type="module" src="./js/board.js?v=infinite-board"></script>
 </body>
 </html>

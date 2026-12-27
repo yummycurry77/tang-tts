@@ -7,15 +7,16 @@ const ctx = canvas.getContext("2d");
 const toolbar = document.getElementById("toolbar");
 const canvasFrame = document.getElementById("canvasFrame");
 const canvasGuide = document.getElementById("canvasGuide");
+const aiLayer = document.getElementById("aiAnnotationLayer");
+const zoomLevel = document.getElementById("zoomLevel");
 const teachingBoard = createTeachingBoard({
-  overlay: document.getElementById("aiAnnotationLayer"),
-  demo: document.getElementById("aiBoardDemo"),
+  overlay: aiLayer,
   controls: document.getElementById("aiBoardControls"),
   captureAnchor: captureTeachingAnchor,
-  projectAnchor: (anchor, x, y) => {
-    const point = worldToScreen(anchor.x + anchor.width * x, anchor.y + anchor.height * y);
-    return [point.x, point.y];
-  }
+  worldToScreen,
+  getZoom: () => viewport.zoom,
+  canMoveBody: () => activeTool === "select",
+  getStudentBounds: studentBounds
 });
 const penWidth = document.getElementById("penWidth");
 const smoothToggleBtn = document.getElementById("smoothToggleBtn");
@@ -157,7 +158,7 @@ let pinchState = null;
 let statusTimer = 0;
 let autosaveTimer = 0;
 let analysisRequestId = "";
-let analysisAnchor = null;
+const viewportSnapshots = new Map();
 let conversationSnapshot = null;
 let analysisReplyReceived = false;
 let analysisPending = false;
@@ -215,8 +216,7 @@ function worldToScreen(worldX, worldY) {
 }
 
 function captureTeachingAnchor() {
-  const origin = screenToWorld(0, 0);
-  return { ...origin, width: cssWidth() / viewport.zoom, height: cssHeight() / viewport.zoom };
+  return { ...viewport, width: cssWidth(), height: cssHeight() };
 }
 
 function resizeCanvas() {
@@ -271,34 +271,26 @@ function clearCanvas() {
 function drawGrid() {
   const width = cssWidth();
   const height = cssHeight();
-  const worldTopLeft = screenToWorld(0, 0);
-  const worldBottomRight = screenToWorld(width, height);
-  const gridStep = GRID_SIZE;
-  const minX = Math.floor(worldTopLeft.x / gridStep) * gridStep;
-  const maxX = Math.ceil(worldBottomRight.x / gridStep) * gridStep;
-  const minY = Math.floor(worldTopLeft.y / gridStep) * gridStep;
-  const maxY = Math.ceil(worldBottomRight.y / gridStep) * gridStep;
+  const step = [GRID_SIZE, 100, 250, 500].find(size => size * viewport.zoom >= 30) ?? 500;
+  const cell = step * viewport.zoom;
+  const origin = worldToScreen(0, 0);
+  const offset = (value) => (value % cell + cell) % cell;
 
   ctx.save();
   ctx.lineWidth = 1;
   ctx.strokeStyle = boardGridColor;
   ctx.beginPath();
 
-  for (let x = minX; x <= maxX; x += gridStep) {
-    const point = worldToScreen(x, 0);
-    ctx.moveTo(Math.round(point.x) + 0.5, 0);
-    ctx.lineTo(Math.round(point.x) + 0.5, height);
+  for (let x = offset(origin.x); x <= width; x += cell) {
+    ctx.moveTo(Math.floor(x) + 0.5, 0);
+    ctx.lineTo(Math.floor(x) + 0.5, height);
   }
-
-  for (let y = minY; y <= maxY; y += gridStep) {
-    const point = worldToScreen(0, y);
-    ctx.moveTo(0, Math.round(point.y) + 0.5);
-    ctx.lineTo(width, Math.round(point.y) + 0.5);
+  for (let y = offset(origin.y); y <= height; y += cell) {
+    ctx.moveTo(0, Math.floor(y) + 0.5);
+    ctx.lineTo(width, Math.floor(y) + 0.5);
   }
-
   ctx.stroke();
 
-  const origin = worldToScreen(0, 0);
   ctx.strokeStyle = boardGridAxisColor;
   ctx.beginPath();
   ctx.moveTo(Math.round(origin.x) + 0.5, 0);
@@ -680,6 +672,7 @@ function setTool(tool) {
   canvas.classList.remove("selection-move");
   activeTool = tool;
   canvas.dataset.tool = tool;
+  canvasFrame.dataset.tool = tool;
   for (const button of toolbar.querySelectorAll("[data-tool]")) {
     button.classList.toggle("active", button.dataset.tool === tool);
     button.setAttribute("aria-pressed", String(button.dataset.tool === tool));
@@ -1258,19 +1251,22 @@ async function requestBoardAnalysis() {
     confirmStickyEdit();
     redraw();
     const capture = captureBoardImage();
-    analysisAnchor = captureTeachingAnchor();
+    viewportSnapshots.clear();
+    viewportSnapshots.set(requestId, captureTeachingAnchor());
+    const metadata = getAnalysisMetadata();
     const image = await capture;
     if (analysisRequestId !== requestId) return;
     const sent = sendToParent({
       type: "socrates.board.analysis-request",
       requestId,
       image,
-      metadata: getAnalysisMetadata(),
+      metadata,
       prompt: analysisPrompt.value.trim()
     });
     if (!sent) throw new Error("主頁已關閉，無法送出白板分析。");
   } catch (error) {
     if (analysisRequestId !== requestId) return;
+    viewportSnapshots.delete(requestId);
     setAnalysisPending(false);
     setAnalysisResult(error instanceof Error ? error.message : "無法擷取白板畫面。", "error");
     showStatus("白板分析送出失敗。");
@@ -1348,7 +1344,7 @@ function handleParentMessage(event) {
     interruptMode.checked = message.interruptMode === true;
     if (message.analysisInFlight && message.analysisRequestId && message.analysisRequestId !== analysisRequestId) {
       analysisRequestId = String(message.analysisRequestId);
-      analysisAnchor = null;
+      viewportSnapshots.clear();
       analysisReplyReceived = false;
       setAnalysisPending(true);
       setAnalysisResult("模型正在閱讀白板內容，請稍候…", "pending");
@@ -1513,7 +1509,9 @@ function handleParentMessage(event) {
     setAnalysisPending(false);
     analysisReplyReceived = true;
     setAnalysisResult(message.text || "模型沒有回傳分析內容。");
-    const drawn = message.boardPlan && teachingBoard.show(message.boardPlan, analysisAnchor);
+    const snapshot = viewportSnapshots.get(message.requestId);
+    viewportSnapshots.delete(message.requestId);
+    const drawn = message.boardPlan && (snapshot || message.boardPlan.mode !== "overlay") && teachingBoard.show(message.boardPlan, snapshot);
     showStatus(drawn ? "AI 白板分析完成，已顯示教學步驟。" : "AI 白板分析完成，本次回覆只有文字。");
   } else if (message.type === "socrates.board.followup-queued") {
     setAnalysisPending(false);
@@ -1535,6 +1533,7 @@ function handleParentMessage(event) {
     if (!analysisReplyReceived) setAnalysisResult(message.error || "無法產生白板語音回覆。", "error");
     showStatus("白板語音回覆失敗。");
   } else if (message.type === "socrates.board.analysis-error") {
+    viewportSnapshots.delete(message.requestId);
     setAnalysisPending(false);
     setAnalysisResult(message.error || "白板分析失敗。", "error");
     showStatus("AI 白板分析失敗。");
@@ -1575,7 +1574,8 @@ function resetBoardCanvas() {
 function clearAllLocalData() {
   resetBoardCanvas();
   teachingBoard.clear();
-  analysisAnchor = null;
+  restoreViewport();
+  viewportSnapshots.clear();
   conversationSnapshot = null;
   analysisReplyReceived = false;
   questionHistory = [];
@@ -1632,9 +1632,7 @@ function loadBoardFromLocalStorage() {
     redoStack = [];
     selectedStrokeIds.clear();
 
-    viewport.x = 0;
-    viewport.y = 0;
-    viewport.zoom = 1;
+    restoreViewport(data.viewport);
 
     if (data.settings) {
       if ([2, 4, 8].includes(data.settings.width)) strokeWidth = data.settings.width;
@@ -1667,19 +1665,67 @@ function distance(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
+function restoreViewport(saved) {
+  viewport.x = Number.isFinite(saved?.x) ? saved.x : 0;
+  viewport.y = Number.isFinite(saved?.y) ? saved.y : 0;
+  viewport.zoom = Number.isFinite(saved?.zoom) ? clamp(saved.zoom, MIN_ZOOM, MAX_ZOOM) : 1;
+  zoomLevel.textContent = Math.round(viewport.zoom * 100) + "%";
+}
+
+function updateViewport(next) {
+  restoreViewport(next);
+  markLayerDirty();
+  requestRedraw();
+  scheduleAutosave();
+}
+
 function zoomAt(screenX, screenY, newZoom) {
-  // The board is intentionally finite: zoom and pan are disabled.
-  viewport.x = 0;
-  viewport.y = 0;
-  viewport.zoom = 1;
+  if (![screenX, screenY, newZoom].every(Number.isFinite)) return;
+  const zoom = clamp(newZoom, MIN_ZOOM, MAX_ZOOM);
+  if (zoom === viewport.zoom) return;
+  const anchor = screenToWorld(screenX, screenY);
+  updateViewport({
+    x: anchor.x - (screenX - cssWidth() / 2) / zoom,
+    y: anchor.y - (screenY - cssHeight() / 2) / zoom,
+    zoom
+  });
 }
 
 function panBy(deltaX, deltaY) {
-  // Kept as a no-op so imported/legacy pointer paths cannot move the board.
-  viewport.x = 0;
-  viewport.y = 0;
-  viewport.zoom = 1;
+  if (![deltaX, deltaY].every(Number.isFinite) || (!deltaX && !deltaY)) return;
+  updateViewport({ x: viewport.x - deltaX / viewport.zoom, y: viewport.y - deltaY / viewport.zoom, zoom: viewport.zoom });
 }
+
+function studentBounds() {
+  return strokes.flatMap(stroke => {
+    const bounds = getStrokeBounds(stroke);
+    if (!bounds) return [];
+    const pad = (stroke.width || 0) / 2;
+    return [{ minX: bounds.minX - pad, minY: bounds.minY - pad, maxX: bounds.maxX + pad, maxY: bounds.maxY + pad }];
+  });
+}
+
+function fitContents() {
+  const bounds = [...studentBounds(), ...teachingBoard.bounds()];
+  if (!bounds.length) { updateViewport(); return; }
+  const combined = bounds.reduce((area, item) => ({
+    minX: Math.min(area.minX, item.minX), minY: Math.min(area.minY, item.minY),
+    maxX: Math.max(area.maxX, item.maxX), maxY: Math.max(area.maxY, item.maxY)
+  }));
+  const { minX, minY, maxX, maxY } = combined;
+  const zoom = Math.min(1, Math.max(1, cssWidth() - 48) / Math.max(1, maxX - minX),
+    Math.max(1, cssHeight() - 92) / Math.max(1, maxY - minY));
+  updateViewport({ x: minX + (maxX - minX) / 2, y: minY + (maxY - minY) / 2, zoom });
+}
+
+function zoomFromCenter(factor) {
+  zoomAt(cssWidth() / 2, cssHeight() / 2, viewport.zoom * factor);
+}
+
+document.getElementById("zoomOut").addEventListener("click", () => zoomFromCenter(1 / 1.25));
+document.getElementById("zoomIn").addEventListener("click", () => zoomFromCenter(1.25));
+zoomLevel.addEventListener("click", () => updateViewport());
+document.getElementById("fitContents").addEventListener("click", fitContents);
 
 function cancelDrawing() {
   drawingPointerId = null;
@@ -2578,8 +2624,9 @@ function preventAppGesture(event) {
 }
 
 canvas.addEventListener("pointerdown", (event) => {
-  if (event.target !== canvas) return;
+  if (event.target !== canvas || (event.pointerType === "mouse" && ![0, 1].includes(event.button))) return;
   event.preventDefault();
+  canvas.focus({ preventScroll: true });
   canvas.setPointerCapture(event.pointerId);
   updateActivePointer(event);
 
@@ -2590,6 +2637,11 @@ canvas.addEventListener("pointerdown", (event) => {
 
   if (activePointers.size > 2) {
     cancelDrawing();
+    return;
+  }
+
+  if (event.button === 1 || activeTool === "pan" || isSpacePressed) {
+    beginPan(event);
     return;
   }
 
@@ -2631,11 +2683,15 @@ function finishPointer(event) {
 
   if (pinchState) {
     cancelDrawing();
-    pinchState = null;
+    if (activePointers.size >= 2) beginPinch();
+    else pinchState = null;
   } else if (stickyResizePointerId === event.pointerId) {
     endStickyResize(event);
   } else if (isPanning) {
     endPan(event);
+  } else if (event.type === "pointercancel" && activeTool !== "select") {
+    cancelDrawing();
+    requestRedraw();
   } else {
     endDrawing(event);
   }
@@ -2647,14 +2703,21 @@ function finishPointer(event) {
 
 canvas.addEventListener("pointerup", finishPointer);
 canvas.addEventListener("pointercancel", finishPointer);
+canvas.addEventListener("auxclick", (event) => {
+  if (event.button === 1) event.preventDefault();
+});
 canvas.addEventListener("pointerleave", (event) => {
   if (event.pointerType === "mouse" && event.buttons !== 0 && !canvas.hasPointerCapture(event.pointerId)) {
     finishPointer(event);
   }
 });
 
-canvas.addEventListener("wheel", (event) => {
+canvasFrame.addEventListener("wheel", (event) => {
+  if (event.target === stickyEditor) return;
   event.preventDefault();
+  const point = getCanvasPoint(event);
+  const pixels = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? cssHeight() : 1);
+  zoomAt(point.x, point.y, viewport.zoom * Math.exp(clamp(-pixels * .002, -.45, .45)));
 }, { passive: false });
 
 document.addEventListener("contextmenu", preventAppGesture, { capture: true });
@@ -2667,6 +2730,7 @@ toolbar.addEventListener("click", (event) => {
   const button = event.target.closest("[data-tool]");
   if (button) {
     setTool(button.dataset.tool);
+    if (event.detail) canvas.focus({ preventScroll: true });
   }
 
   const swatch = event.target.closest("[data-color]");
@@ -2905,19 +2969,47 @@ window.addEventListener("beforeunload", () => {
 });
 
 window.addEventListener("keydown", (event) => {
-  if ((event.metaKey || event.ctrlKey) && event.code === "KeyZ" && !isEditingTextInput(event.target)) {
+  if (isEditingTextInput(event.target)) return;
+  if (event.code === "Space" && !event.target.closest?.("button, summary, a, [role=button]")) {
+    event.preventDefault();
+    isSpacePressed = true;
+    updatePanCursor();
+    return;
+  }
+  if ((event.ctrlKey || event.metaKey) && ["0", "+", "=", "-"].includes(event.key)) {
+    event.preventDefault();
+    if (event.key === "0") updateViewport();
+    else zoomFromCenter(event.key === "-" ? 1 / 1.25 : 1.25);
+    return;
+  }
+  if ((event.metaKey || event.ctrlKey) && event.code === "KeyZ") {
     event.preventDefault();
     if (event.shiftKey) redoLastAction();
     else undoLastAction();
     return;
   }
 
-  if ((event.code === "Delete" || event.code === "Backspace") && !isEditingTextInput(event.target)) {
+  if (event.code === "Delete" || event.code === "Backspace") {
     event.preventDefault();
     deleteSelectedStroke();
     return;
   }
 
+});
+
+window.addEventListener("keyup", (event) => {
+  if (event.code !== "Space") return;
+  isSpacePressed = false;
+  updatePanCursor();
+});
+window.addEventListener("blur", () => {
+  isSpacePressed = false;
+  updatePanCursor();
+  if (panPointerId !== null) endPan({ pointerId: panPointerId });
+  activePointers.clear();
+  pinchState = null;
+  cancelDrawing();
+  requestRedraw();
 });
 
 new ResizeObserver(resizeCanvas).observe(canvasFrame);
@@ -2935,7 +3027,7 @@ document.addEventListener("visibilitychange", () => {
 });
 
 function isEditingTextInput(target) {
-  return target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+  return target && (["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.isContentEditable);
 }
 
 function exportJSON() {
@@ -2980,9 +3072,7 @@ function importJSON(data) {
   stickyEditor.style.display = "none";
   updateUndoButton();
 
-  viewport.x = 0;
-  viewport.y = 0;
-  viewport.zoom = 1;
+  restoreViewport(data.viewport);
 
   cancelDrawing();
   markLayerDirty();
@@ -3037,6 +3127,7 @@ function showStatus(message) {
 }
 
 loadBoardFromLocalStorage();
+teachingBoard.restore();
 resizeCanvas();
 setTool(activeTool);
 updateActiveSwatch();
