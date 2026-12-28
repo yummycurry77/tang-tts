@@ -1,5 +1,5 @@
 import { CLOSED, OPEN, envelopeAt, mouthWeights } from './mouth-motion.js'
-import { gestureAt, planSpeechGestures } from './speech-gestures.js'
+import { gestureAt, planSpeechGestures } from './speech-gestures.js?v=expressions'
 
 const interpolate = (start, end, mix) => start + (end - start) * mix
 const ART_WIDTH = { 'mouth-ah': 85, 'mouth-oo': 48, 'mouth-ee': 98 }
@@ -19,7 +19,7 @@ export class RigbyAvatarRenderer {
     this.appearance = 'modern'
     this.level = 0
     this.aperture = 0
-    this.gesture = [0, 0, 0, 0]
+    this.gesture = [0, 0, 0, 0, 0, 0]
     this.gestureIndex = 0
     this.thinkingArmAmount = 0
     this.replyStarted = null
@@ -76,6 +76,8 @@ export class RigbyAvatarRenderer {
     this.bodySlot = parts.findIndex(part => part.slot === 'topwear')
     this.irisSlots = Object.fromEntries(['r', 'l'].map(side =>
       [side, parts.findIndex(part => part.slot === `irides-${side}`)]))
+    this.eyeSlots = Object.fromEntries(['r', 'l'].map(side =>
+      [side, parts.findIndex(part => part.slot === `eyewhite-${side}`)]))
     this.clips = clips
     this.fps = fps
     this.container.classList.add('rigby-active')
@@ -83,19 +85,47 @@ export class RigbyAvatarRenderer {
     this.draw(performance.now())
   }
 
-  sample(time) {
+  sample(time, holdEyesOpen = false) {
     const frames = this.clips[this.state] ?? this.clips.idle
     if (this.reduceMotion.matches) return frames[0]
     const length = frames.length - 1
     const frame = ((Math.max(0, time - this.epoch) * this.fps) / 1000) % length
     const index = Math.floor(frame), mix = frame - index
-    return frames[index].map(([visible, ...transforms], slot) => [
-      visible,
-      ...transforms.map((m, i) => m.map((value, j) => interpolate(value, frames[index + 1][slot][i + 1][j], mix))),
-    ])
+    return frames[index].map(([visible, ...transforms], slot) => {
+      if (holdEyesOpen && /^(eyewhite|irides|eyelash)-/.test(this.parts[slot].slot)) {
+        return frames[0][slot]
+      }
+      return [visible, ...transforms.map((m, i) =>
+        m.map((value, j) => interpolate(value, frames[index + 1][slot][i + 1][j], mix)))]
+    })
   }
 
   drawMouth(images, time) {
+    if (this.state === 'thinking') {
+      this.aperture = 0
+      this.lastMouthFrame = time
+      // A short, closed, slightly pursed lip line for the thinking pose.
+      const lip = this.ctx.createLinearGradient(-22, -3, 21, 2)
+      lip.addColorStop(0, '#8e4e3833')
+      lip.addColorStop(.43, '#78402e')
+      lip.addColorStop(.68, '#86503a')
+      lip.addColorStop(1, '#8e4e3822')
+      this.ctx.fillStyle = lip
+      this.ctx.beginPath()
+      this.ctx.moveTo(-22, 1)
+      this.ctx.bezierCurveTo(-12, -1, -6, -4, 2, -3.3)
+      this.ctx.quadraticCurveTo(12, -4, 22, 1)
+      this.ctx.bezierCurveTo(11, -.6, 3, .3, -4, .1)
+      this.ctx.quadraticCurveTo(-13, 1.6, -22, 1)
+      this.ctx.fill()
+      this.ctx.fillStyle = '#bc785533'
+      this.ctx.beginPath()
+      this.ctx.moveTo(-12, 4)
+      this.ctx.quadraticCurveTo(0, 6, 12, 3)
+      this.ctx.quadraticCurveTo(1, 9, -12, 4)
+      this.ctx.fill()
+      return
+    }
     const audio = this.audio
     const elapsed = audio ? audio.context.currentTime - audio.start : -1
     const shapes = mouthWeights(audio?.cues, elapsed).filter(([name]) => name in ART_WIDTH)
@@ -158,7 +188,7 @@ export class RigbyAvatarRenderer {
     ctx.globalAlpha = 1
   }
 
-  drawEye(white, side, sample, whiteMatrix, blend) {
+  drawEye(white, side, sample, whiteMatrix, blend, glance) {
     const { eyeContext: eye, eyeCanvas: canvas } = this
     const irisSlot = this.irisSlots[side]
     const [visible, irisMatrix] = sample[irisSlot]
@@ -175,7 +205,7 @@ export class RigbyAvatarRenderer {
       const y = white.height / 2 + (a * dy - b * dx) / determinant
       const diameter = 27
       eye.globalCompositeOperation = 'source-atop'
-      eye.drawImage(this.fullIrises[side], x - diameter / 2 + 5 * this.thinkingLook,
+      eye.drawImage(this.fullIrises[side], x - diameter / 2 + glance,
         y - diameter / 2 + .8 - 2 * this.thinkingLook, diameter, diameter)
       eye.globalCompositeOperation = 'source-over'
     }
@@ -184,7 +214,6 @@ export class RigbyAvatarRenderer {
 
   draw = time => {
     const { ctx, canvas } = this
-    const sample = this.sample(time)
     const blend = this.reduceMotion.matches ? 1 : Math.min(1, Math.max(0, (time - this.epoch) / 180))
     const scale = Math.min(canvas.width, canvas.height) / 700
     const floor = (canvas.height + 700 * scale) / 2
@@ -203,16 +232,20 @@ export class RigbyAvatarRenderer {
     if (this.reduceMotion.matches) this.thinkingArmAmount = Number(reaching)
     const replyTime = this.replyStarted === null ? Infinity : (time - this.replyStarted) / 1000
     const replying = replyTime < 1.13
+    // Keep the opening reaction readable before the first speaking blink.
+    const sample = this.sample(time, this.state === 'speaking' && replyTime < .63)
     const armPhase = activeGesture ? (elapsed - activeGesture.start) / activeGesture.duration : 0
     const speechArm = !replying && this.thinkingArmAmount <= .01 && activeGesture?.arm
     if (speechArm && this.speechArmAmount < .02) this.speechArmName = speechArm
     const armTarget = speechArm && speechArm === this.speechArmName
       ? Math.min(clamp(armPhase / .32), clamp((1 - armPhase) / .34)) : 0
-    const browLift = replying && !reduced
-      ? 3 * ease(Math.min(clamp(replyTime / .2), clamp((1.13 - replyTime) / .45))) : 0
+    const realization = replying && !reduced
+      ? ease(Math.min(clamp(replyTime / .22), clamp((1.13 - replyTime) / .45))) : 0
     this.speechArmAmount = interpolate(this.speechArmAmount, armTarget, 1 - Math.exp(-dt / 55))
     this.gesture = this.gesture.map((value, i) => interpolate(value, target[i], 1 - Math.exp(-dt / 47)))
-    const [sway, lift, tilt, headLift] = this.gesture
+    const [sway, lift, tilt, headLift, speechBrow, speechEyes] = this.gesture
+    const ponder = reduced ? 0 : this.thinkingLook * (.5 + .5 * Math.cos((time - this.epoch - 700) / 440))
+    const glance = 5 * this.thinkingLook - 2 * ponder
     ctx.resetTransform()
     ctx.clearRect(0, 0, canvas.width, canvas.height)
     let body
@@ -240,12 +273,27 @@ export class RigbyAvatarRenderer {
         ctx.rotate(radians(-9 * this.thinkingLook))
         ctx.translate(0, 282)
       }
-      if (slot.startsWith('eyebrow-')) ctx.translate(0, -browLift)
+      if (slot.startsWith('eyebrow-')) {
+        const side = slot.endsWith('-r') ? 1 : -1
+        ctx.translate(0, -speechBrow - (8 + side) * realization - (2 + 3 * side) * ponder)
+      }
+      const openEye = slot.startsWith('eyewhite-') || part.name.startsWith('eyelash-')
+      if (openEye) {
+        const eyeSlot = this.eyeSlots[slot.at(-1)]
+        const [visibleEye, eyeMatrix] = sample[eyeSlot]
+        if (visibleEye >= 0) {
+          const previousEye = this.previous?.[eyeSlot][1]
+          const center = previousEye ? interpolate(previousEye[5], eyeMatrix[5], blend) : eyeMatrix[5]
+          ctx.translate(0, -center)
+          ctx.scale(1, 1 + speechEyes + .23 * realization - .06 * ponder)
+          ctx.translate(0, center)
+        }
+      }
       // The closed drawing already has the right height. Only squash the open eye.
       const eyelidScale = part.name.startsWith('eye-closed-') ? Math.hypot(a, b) / Math.hypot(c, d) : 1
       ctx.transform(a, b, c * eyelidScale, d * eyelidScale, x, -y)
       if (slot === 'mouth') this.drawMouth(images, time)
-      else if (slot.startsWith('eyewhite-')) this.drawEye(part, slot.at(-1), sample, [a, b, c, d, x, y], blend)
+      else if (slot.startsWith('eyewhite-')) this.drawEye(part, slot.at(-1), sample, [a, b, c, d, x, y], blend, glance)
       else ctx.drawImage(part.image, -part.width / 2, -part.height / 2, part.width, part.height)
     }
     if (body) {

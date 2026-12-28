@@ -3,7 +3,7 @@ import { boardExplanationPlan, boardPlanInstructions, parseBoardAnalysis, refere
 import { renderMath } from './math-render.js'
 import { CHARACTERS, characterProfile } from '../avatar/characters.config.js'
 import { createCharacterSpeaker } from './character-speaker.js?v=mouth-motion'
-import { createAvatarManager } from '../avatar/avatar-manager.js?v=single-arm'
+import { createAvatarManager } from '../avatar/avatar-manager.js?v=thinking-mouth'
 import { createAudioLipSync } from '../avatar/audio-lipsync.js'
 import { createHologram } from './hologram.js?v=shortcuts'
 import { defaultModel, generateGuidedReply, generateReply, generateStructuredText, generateVisionReply, listModels, providerLabel } from './gemini-client.js?v=feature-models-20261203'

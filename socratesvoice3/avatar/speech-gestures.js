@@ -1,11 +1,14 @@
 import { envelopeAt } from './mouth-motion.js'
 
-// Each row is [seconds, body sway (degrees), body lift, head tilt (degrees), head lift].
-const NOD = [[0, 0, 0, 0, 0], [.21, -1.6, 2, -.8, 1], [.49, -1.1, -1, .8, -5], [.98, 0, 0, 0, 0]]
-const LEAN = [[0, 0, 0, 0, 0], [.39, 3.5, 3, -1.5, 2], [.77, 2.6, 2, -.8, 1], [1.32, 0, 0, 0, 0]]
-const EMPHASIS = [[0, 0, 0, 0, 0], [.28, -3.6, 5, 1.2, 4], [.68, -2.1, 2, .7, 2], [1.12, 0, 0, 0, 0]]
+// Seconds, body sway, body lift, head tilt, head lift, brow lift, eye opening.
+const NOD = [[0, 0, 0, 0, 0, 0, 0], [.21, -1.6, 2, -.8, 1, 2, .05],
+  [.49, -1.1, -1, .8, -5, -1, -.16], [.98, 0, 0, 0, 0, 0, 0]]
+const LEAN = [[0, 0, 0, 0, 0, 0, 0], [.39, 3.5, 3, -1.5, 2, 4, .12],
+  [.77, 2.6, 2, -.8, 1, 1, -.07], [1.32, 0, 0, 0, 0, 0, 0]]
+const EMPHASIS = [[0, 0, 0, 0, 0, 0, 0], [.28, -3.6, 5, 1.2, 4, 7, .22],
+  [.68, -2.1, 2, .7, 2, 2, .05], [1.12, 0, 0, 0, 0, 0, 0]]
 const poses = [LEAN, NOD, EMPHASIS]
-const rest = [0, 0, 0, 0]
+const rest = [0, 0, 0, 0, 0, 0]
 const mix = (a, b, weight) => a + (b - a) * weight
 
 export function planSpeechGestures(envelope, nextPose) {
