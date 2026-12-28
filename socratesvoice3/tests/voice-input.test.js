@@ -6,12 +6,13 @@ import { ConversationState, STATES } from '../js/state-machine.js'
 import { createRecognition } from '../js/speech-recognition.js'
 
 const app = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8')
-const voiceInput = app.slice(app.indexOf('function resetRecognition()'), app.indexOf('function startListeningFromBoard()'))
+const voiceInput = app.slice(app.indexOf('function resetRecognition()'), app.indexOf('function startListeningFromBoard('))
 
-function setup({ lessonSession = null, recognitionMode = 'browser', isLocalVoicePage = true } = {}) {
+function setup({ lessonSession = null, recognitionMode = 'browser', isLocalVoicePage = true, apiKey = 'test' } = {}) {
   const state = new ConversationState((_, detail) => { stateDetail = detail })
   let stateDetail = ''
   const submitted = []
+  const boardMessages = []
   const recognizers = []
   const timers = new Map()
   let nextTimer = 0
@@ -36,7 +37,7 @@ function setup({ lessonSession = null, recognitionMode = 'browser', isLocalVoice
     el: { interim: {}, interimLabel: {}, stop: {} },
     settings: { language: 'zh-TW', mode: 'guided', recognitionMode },
     consentNeeded: false, lessonSession, isLocalVoicePage,
-    config: () => ({ apiKey: 'test' }),
+    config: () => ({ apiKey }),
     recognitionSupported: () => true,
     recognition: null, recognitionWatchdog: 0, voiceSubmitTimer: 0, stopBrowserCapture: null,
     recognitionStarted: false, recognitionEnded: false, pendingText: '', autoListen: false,
@@ -57,6 +58,7 @@ function setup({ lessonSession = null, recognitionMode = 'browser', isLocalVoice
       return capture
     },
     clearBoardQuestion() {},
+    postBoardMessage(message) { boardMessages.push({ ...message }) },
     submitText(text) { submitted.push(text); state.set(STATES.THINKING) },
     setStatusError(message) { state.set(STATES.ERROR, message) },
   })
@@ -67,8 +69,35 @@ function setup({ lessonSession = null, recognitionMode = 'browser', isLocalVoice
     timers.delete(entry[0])
     entry[1].callback()
   }
-  return { context, state, submitted, recognizers, timers, runTimer, get stateDetail() { return stateDetail } }
+  return { context, state, submitted, boardMessages, recognizers, timers, runTimer, get stateDetail() { return stateDetail } }
 }
+
+test('whiteboard dictation delivers only the final transcript and needs no model key', () => {
+  const { context, state, submitted, boardMessages, recognizers, timers } = setup({ apiKey: '' })
+  context.beginListening(true, { analysisPrompt: true })
+  const [input] = recognizers
+  input.result(0, ['請幫我搜尋', false])
+  assert.deepEqual(boardMessages, [])
+  context.endCaptureFromButton()
+  input.result(0, ['請幫我搜尋這個現象', true])
+  input.onend()
+  input.onend()
+  assert.deepEqual(boardMessages, [{ type: 'socrates.board.analysis-transcript', text: '請幫我搜尋這個現象' }])
+  assert.deepEqual(submitted, [])
+  assert.equal(timers.size, 0)
+  assert.equal(context.autoListen, false)
+  assert.equal(state.state, STATES.AWAIT_TAP)
+})
+
+test('local Whisper whiteboard dictation fills the analysis prompt instead of starting a lesson turn', () => {
+  const { context, state, submitted, boardMessages, timers } = setup({ recognitionMode: 'local', lessonSession: { status: 'discussion' } })
+  context.beginListening(true, { analysisPrompt: true })
+  context.endCaptureFromButton()
+  assert.deepEqual(boardMessages, [{ type: 'socrates.board.analysis-transcript', text: '這是本機轉錄' }])
+  assert.deepEqual(submitted, [])
+  assert.equal(timers.size, 0)
+  assert.equal(state.state, STATES.AWAIT_TAP)
+})
 
 test('keeps listening after a finalized prefix and includes a late final segment once', () => {
   const { context, state, submitted, recognizers, timers, runTimer } = setup()

@@ -32,12 +32,12 @@ function followUpEnvironment({ visibility = 'hidden', board = { closed: false },
   return { context, events, state, run: () => context.runPendingBoardFollowUp({ afterSpeech }) }
 }
 
-test('whiteboard follow-up runs while the main page is hidden and resumes listening', async () => {
+test('whiteboard follow-up runs while the main page is hidden without reopening the mic', async () => {
   const { context, events, run } = followUpEnvironment()
   await run()
   assert.equal(events.some(event => event.type === 'submit' && event.options.source === 'board'), true)
   assert.equal(events.some(event => event.type === 'socrates.board.followup-result'), true)
-  assert.equal(context.autoListen, true)
+  assert.equal(context.autoListen, false)
   assert.equal(context.pendingBoardFollowUp, null)
 })
 

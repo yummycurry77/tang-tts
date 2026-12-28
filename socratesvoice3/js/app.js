@@ -45,6 +45,7 @@ let activeAbort = null
 let lastPrompt = ''
 let autoListen = true
 let consentNeeded = !hasConsent()
+let consentForBoardPrompt = false
 let voices = []
 let avatarRotation = 0
 let interruptMonitor = null
@@ -205,7 +206,7 @@ function syncBoardInterimCaption() {
 
 function notifyBoardSettings() {
   const board = config('board'), search = config('search')
-  postBoardMessage({ type: 'socrates.board.ready-ack', modelId: board.modelId, provider: board.provider, mode: settings.mode, hasApiKey: Boolean(board.apiKey.trim() && board.modelId.trim()), analysisSupported: true, searchConfigured: Boolean(search.apiKey.trim() && search.modelId.trim() && settings.searchApiKey.trim() && settings.searchEngineId.trim()), interruptMode: settings.interruptMode, analysisInFlight: boardAnalysisInFlight, analysisRequestId: boardAnalysisRequestId })
+  postBoardMessage({ type: 'socrates.board.ready-ack', modelId: board.modelId, provider: board.provider, mode: settings.mode, hasApiKey: Boolean(board.apiKey.trim() && board.modelId.trim()), analysisSupported: true, analysisDictationSupported: true, searchConfigured: Boolean(search.apiKey.trim() && search.modelId.trim() && settings.searchApiKey.trim() && settings.searchEngineId.trim()), interruptMode: settings.interruptMode, analysisInFlight: boardAnalysisInFlight, analysisRequestId: boardAnalysisRequestId })
   postBoardMessage({ type: 'socrates.board.voice-state', state: state.state, detail: el.statusDetail.textContent || '' })
 }
 
@@ -328,7 +329,7 @@ function startLessonDiscussion(sessionId) {
   window.speechSynthesis?.cancel?.()
   prepareVoiceForBoardAnalysis()
   postBoardMessage({ type: 'socrates.board.lesson-started', sessionId, topics: lessonSession.topics })
-  state.set(STATES.AWAIT_TAP, '講義討論已開始；請按開始說話或輸入文字。')
+  state.set(STATES.AWAIT_TAP, '講義討論已開始；請在主頁按開始說話或輸入文字。')
 }
 
 async function submitLessonTurn(text, session, turn) {
@@ -644,7 +645,7 @@ function handleBoardMessage(event) {
     lessonSession = null; clearLessonSession(); clearBoardQuestion(); postBoardMessage({ type: 'socrates.board.question-history-clear' }); return
   }
   if (message.type === 'socrates.board.voice-start-request') {
-    startListeningFromBoard()
+    startListeningFromBoard({ analysisPrompt: message.analysisPrompt === true })
     return
   }
   if (message.type === 'socrates.board.voice-stop-request') {
@@ -726,7 +727,7 @@ async function runPendingBoardFollowUp({ afterSpeech = false } = {}) {
   const item = pendingBoardFollowUp
   pendingBoardFollowUp = null
   boardFollowUpRunning = true
-  autoListen = true
+  autoListen = false
   postBoardMessage({ type: 'socrates.board.followup-started', requestId: item.requestId })
   if (afterSpeech && state.state === STATES.SPEAKING) state.set(STATES.AWAIT_TAP, '正在根據白板分析準備下一段回覆。')
   const modeInstruction = settings.mode === 'general'
@@ -1078,10 +1079,15 @@ function resetRecognition() {
   if (previous) { try { previous.abort() } catch { /* ignore */ } }
 }
 
-function finishListening(session, turn) {
+function finishListening(session, turn, { analysisPrompt = false } = {}) {
   if (!pendingText || !state.isCurrent(session, turn)) return
   const text = pendingText.trim().slice(0, MAX_INPUT_LENGTH); pendingText = ''
   el.interim.textContent = text; el.interimLabel.textContent = '辨識完成'
+  if (analysisPrompt) {
+    postBoardMessage({ type: 'socrates.board.analysis-transcript', text })
+    state.set(STATES.AWAIT_TAP, '語音轉寫已完成。確認提示詞後，請按「AI 分析白板」。')
+    return
+  }
   clearBoardQuestion()
   window.setTimeout(() => submitText(text, session, turn), 0)
 }
@@ -1094,7 +1100,7 @@ function usesLocalRecognition() {
   return isLocalVoicePage && settings.recognitionMode === 'local'
 }
 
-function beginListening(isAuto = false, { speakerAlreadyStopped = false, detail = '' } = {}) {
+function beginListening(isAuto = false, { speakerAlreadyStopped = false, detail = '', analysisPrompt = false } = {}) {
   if (!isAuto) {
     // Cancel any old utterance before creating the user-gesture warm-up.
     // Do not cancel it again when recognition finishes: Safari needs the
@@ -1106,8 +1112,13 @@ function beginListening(isAuto = false, { speakerAlreadyStopped = false, detail 
     primeVoice()
     populateVoices()
   }
-  if (consentNeeded) { el.consent.hidden = false; return }
-  if (!config(['topics-ready', 'discussion'].includes(lessonSession?.status) ? 'lesson' : 'chat').apiKey.trim() &&
+  if (consentNeeded) {
+    consentForBoardPrompt = analysisPrompt
+    el.consent.hidden = false
+    if (analysisPrompt) state.set(STATES.AWAIT_TAP, '請回主頁確認語音使用說明，再回白板按「開始說話」。')
+    return
+  }
+  if (!analysisPrompt && !config(['topics-ready', 'discussion'].includes(lessonSession?.status) ? 'lesson' : 'chat').apiKey.trim() &&
       !(boardWindow && !boardWindow.closed && config('board').apiKey.trim())) {
     openSettings(true); setStatusError('請先設定目前功能使用的供應商 API Key。'); return
   }
@@ -1116,10 +1127,12 @@ function beginListening(isAuto = false, { speakerAlreadyStopped = false, detail 
     state.set(STATES.AWAIT_TAP, isLocalVoicePage ? '此瀏覽器不支援網路轉寫。可在「聊天與語音 → 語音轉寫」改用本機 Whisper。' : '此瀏覽器不支援語音辨識，請使用文字輸入。')
     return
   }
-  // Both conversation modes return to microphone capture after TTS. The
-  // mode controls the prompt style, not whether the hands-free loop runs.
-  autoListen = true
+  autoListen = !analysisPrompt
   state.beginSession(); const session = state.session; const turn = state.nextTurn(); resetRecognition(); recognitionEnded = false
+  if (analysisPrompt) {
+    detail = '說完停頓，或按「停止收音」，轉寫結果會填入白板分析提示。'
+    state.set(STATES.LISTENING, '正在啟動麥克風…')
+  }
   if (local) {
     const isActive = () => recognition === capture && state.isCurrent(session, turn)
     const capture = createLocalRecognition({
@@ -1135,11 +1148,12 @@ function beginListening(isAuto = false, { speakerAlreadyStopped = false, detail 
       onSpeechStart: () => {
         if (!isActive()) return
         el.interimLabel.textContent = '已偵測到人聲'
-        el.statusDetail.textContent = '已偵測到人聲。說完停頓，或按方形按鈕送出。'
+        el.statusDetail.textContent = detail || '已偵測到人聲。說完停頓，或按方形按鈕送出。'
       },
       onTranscribing: () => {
         if (!isActive()) return
         el.interimLabel.textContent = '本機轉錄中'
+        if (analysisPrompt) el.interim.textContent = '轉寫完成後會填入白板分析提示。'
         el.statusDetail.textContent = '正在本機轉寫錄音…'
         el.stop.disabled = true
       },
@@ -1148,7 +1162,7 @@ function beginListening(isAuto = false, { speakerAlreadyStopped = false, detail 
         if (!isActive()) return
         recognition = null
         recognitionEnded = true
-        if (pendingText) finishListening(session, turn)
+        if (pendingText) finishListening(session, turn, { analysisPrompt })
         else {
           el.interimLabel.textContent = '未辨識到語音'
           state.set(STATES.AWAIT_TAP, '沒有辨識到文字，請再試一次。')
@@ -1231,7 +1245,7 @@ function beginListening(isAuto = false, { speakerAlreadyStopped = false, detail 
       resetRecognition()
       if (finalText && !interimText) {
         pendingText = finalText
-        finishListening(session, turn)
+        finishListening(session, turn, { analysisPrompt })
       } else {
         state.set(STATES.AWAIT_TAP, interimText ? '瀏覽器在語音辨識完成前停止收音，請再試一次。' : '沒有辨識到文字，請再試一次。')
       }
@@ -1253,22 +1267,29 @@ function beginListening(isAuto = false, { speakerAlreadyStopped = false, detail 
 function stopAll() { playbackInterruptible = true; autoListen = false; window.clearTimeout(speechEndTimer); speechEndTimer = 0; state.invalidate(); interruptListening = false; interruptContext = null; stopInterruptMonitoring(); resetRecognition(); activeAbort?.abort(); activeAbort = null; speaker.stop(); window.speechSynthesis?.cancel?.(); state.set(STATES.IDLE); el.interimLabel.textContent = '已停止'; el.interim.textContent = '按一下開始說話，或直接輸入文字。' }
 
 function endCaptureFromButton() {
-  if (state.state === STATES.LISTENING && recognition?.local) recognition.stop()
+  if (state.state === STATES.LISTENING && !recognitionStarted) stopAll()
+  else if (state.state === STATES.LISTENING && recognition?.local) recognition.stop()
   else if (state.state === STATES.LISTENING && stopBrowserCapture) stopBrowserCapture()
   else stopAll()
 }
 
-function startListeningFromBoard() {
-  if (state.state === STATES.LISTENING) return
+function startListeningFromBoard({ analysisPrompt = false } = {}) {
+  if (state.state === STATES.LISTENING) {
+    notifyBoardSettings()
+    return
+  }
   if (state.state === STATES.SPEAKING) {
-    if (!settings.interruptMode) return
+    if (!settings.interruptMode) {
+      notifyBoardSettings()
+      return
+    }
     stopInterruptMonitoring()
     speaker.stop()
-    beginListening(false, { speakerAlreadyStopped: true, detail: '已由白板開始收音。' })
+    beginListening(false, { speakerAlreadyStopped: true, detail: '已由白板開始收音。', analysisPrompt })
     return
   }
   if (state.state === STATES.THINKING) stopAll()
-  beginListening(false, { detail: '已由白板開始收音。' })
+  beginListening(false, { detail: '已由白板開始收音。', analysisPrompt })
 }
 
 async function submitText(text, session = state.session, turn = state.nextTurn(), { source = '', displayContent = '', maxLength = MAX_INPUT_LENGTH } = {}) {
@@ -1746,7 +1767,16 @@ function setupEvents() {
     }
   })
   setupCampusControls()
-  el.consentAccept.addEventListener('click', () => { saveConsent(); consentNeeded = false; el.consent.hidden = true; beginListening(false) }); window.addEventListener('keydown', handleKeyboard); window.speechSynthesis?.addEventListener?.('voiceschanged', populateVoices); document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible' && (!boardWindow || boardWindow.closed) && [STATES.LISTENING, STATES.THINKING, STATES.SPEAKING].includes(state.state)) stopAll(); else if (document.visibilityState === 'visible' && pendingBoardFollowUp && state.state !== STATES.SPEAKING) runPendingBoardFollowUp() })
+  el.consentAccept.addEventListener('click', () => {
+    saveConsent()
+    consentNeeded = false
+    el.consent.hidden = true
+    if (consentForBoardPrompt) {
+      consentForBoardPrompt = false
+      state.set(STATES.AWAIT_TAP, '已確認語音使用說明。請回白板按「開始說話」。')
+    } else beginListening(false)
+  })
+  window.addEventListener('keydown', handleKeyboard); window.speechSynthesis?.addEventListener?.('voiceschanged', populateVoices); document.addEventListener('visibilitychange', () => { if (document.visibilityState !== 'visible' && (!boardWindow || boardWindow.closed) && [STATES.LISTENING, STATES.THINKING, STATES.SPEAKING].includes(state.state)) stopAll(); else if (document.visibilityState === 'visible' && pendingBoardFollowUp && state.state !== STATES.SPEAKING) runPendingBoardFollowUp() })
 }
 
 

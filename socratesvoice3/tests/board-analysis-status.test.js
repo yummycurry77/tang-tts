@@ -32,8 +32,51 @@ test('whiteboard analysis status tracks analysis while preserving the current vo
   assert.equal(voiceStatus.textContent, '朗讀中')
   assert.equal(voiceStatus.title, '正在朗讀')
   assert.equal(analyzeBtn.disabled, false)
+  context.updateVoiceControls('listening', '正在轉寫')
+  assert.equal(analyzeBtn.disabled, true)
+  context.updateVoiceControls('await-tap')
+  assert.equal(analyzeBtn.disabled, false)
   context.setAnalysisPending(true)
   context.updateVoiceControls('thinking')
   context.setAnalysisPending(false)
   assert.equal(voiceStatus.textContent, '思考中')
+})
+
+test('whiteboard dictation appends to the editable draft and analysis sends it with the image only on request', async () => {
+  const opener = {}
+  const origin = 'http://localhost'
+  const messages = []
+  const analysisPrompt = { value: '請簡單說明', maxLength: 1000 }
+  const context = vm.createContext({
+    window: { opener, location: { origin } },
+    analysisPrompt, analysisPanel: {}, analysisPending: false, currentVoiceState: 'listening',
+    parentHasApiKey: true, parentAnalysisSupported: true, viewportSnapshots: new Map(),
+    analysisRequestId: '', analysisReplyReceived: false,
+    showSidebarPanel() {}, requireMainPage: () => true,
+    setAnalysisPending() {}, setAnalysisResult() {}, showStatus() {},
+    confirmStickyEdit() {}, redraw() {},
+    captureBoardImage: async () => 'data:image/png;base64,test',
+    captureTeachingAnchor: () => ({}),
+    getAnalysisMetadata: () => ({ objectCount: 2 }),
+    sendToParent: message => { messages.push({ ...message }); return true },
+  })
+  vm.runInContext(source('async function requestBoardAnalysis(', '\nlet followHistory'), context)
+  vm.runInContext(source('function handleParentMessage(', '\nfunction scheduleAutosave('), context)
+  await context.requestBoardAnalysis()
+  assert.equal(messages.length, 0)
+
+  context.handleParentMessage({
+    source: opener, origin, data: { type: 'socrates.board.analysis-transcript', text: '為什麼影子變長？' },
+  })
+  assert.equal(analysisPrompt.value, '請簡單說明\n為什麼影子變長？')
+  assert.equal(messages.length, 0)
+
+  analysisPrompt.value += '請在圖上標出影子的長度。'
+  context.currentVoiceState = 'await-tap'
+  await context.requestBoardAnalysis()
+  assert.equal(messages.length, 1)
+  assert.equal(messages[0].type, 'socrates.board.analysis-request')
+  assert.equal(messages[0].image, 'data:image/png;base64,test')
+  assert.equal(messages[0].prompt, '請簡單說明\n為什麼影子變長？請在圖上標出影子的長度。')
+  assert.equal(messages[0].metadata.objectCount, 2)
 })

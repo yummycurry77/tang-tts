@@ -170,6 +170,7 @@ let layerCanvas = document.createElement("canvas");
 let layerCtx = layerCanvas.getContext("2d");
 let currentConversationMode = "guided";
 let parentConnected = false;
+let parentSupportsAnalysisDictation = false;
 let parentHasApiKey = false;
 let parentAnalysisSupported = false;
 let parentSearchConfigured = false;
@@ -801,7 +802,6 @@ function setAnalysisResult(text, state = "") {
 
 function setAnalysisPending(pending) {
   analysisPending = pending;
-  analyzeBtn.disabled = pending;
   analyzeBtn.querySelector("span").textContent = pending ? "分析中…" : "AI 分析白板";
   updateVoiceControls(currentVoiceState, currentVoiceDetail);
 }
@@ -985,6 +985,7 @@ function clearLesson() {
 function updateVoiceControls(state, detail = "") {
   currentVoiceState = state;
   currentVoiceDetail = detail;
+  analyzeBtn.disabled = analysisPending || state === "listening";
   const labels = { listening: "聽取中", thinking: "思考中", speaking: "朗讀中", idle: "待命", "await-tap": "等待操作", error: "錯誤" };
   const voiceLabel = labels[state] || "待命";
   voiceStatus.textContent = analysisPending ? (state === "speaking" || state === "listening" ? `${voiceLabel}・分析白板中` : "分析白板中") : voiceLabel;
@@ -993,6 +994,7 @@ function updateVoiceControls(state, detail = "") {
   const actions = { listening: "停止收音", speaking: "停止朗讀", thinking: "停止處理" };
   const stopping = Boolean(actions[state]);
   const action = actions[state] || "開始說話";
+  voiceToggleButton.disabled = analysisPending && !stopping;
   voiceToggleButton.setAttribute("aria-pressed", String(state === "listening"));
   voiceToggleButton.setAttribute("aria-label", action);
   voiceToggleButton.title = action;
@@ -1229,7 +1231,7 @@ async function sendConversationSnapshot(requestId) {
 }
 
 async function requestBoardAnalysis() {
-  if (analysisPending) return;
+  if (analysisPending || currentVoiceState === "listening") return;
   showSidebarPanel(analysisPanel);
   if (!requireMainPage("AI 白板分析")) {
     setAnalysisResult("請從主頁開啟白板，以使用 AI 白板分析。", "error");
@@ -1241,6 +1243,7 @@ async function requestBoardAnalysis() {
   }
 
   const requestId = `board-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const prompt = analysisPrompt.value.trim();
   analysisRequestId = requestId;
   analysisReplyReceived = false;
   setAnalysisPending(true);
@@ -1261,7 +1264,7 @@ async function requestBoardAnalysis() {
       requestId,
       image,
       metadata,
-      prompt: analysisPrompt.value.trim()
+      prompt
     });
     if (!sent) throw new Error("主頁已關閉，無法送出白板分析。");
   } catch (error) {
@@ -1341,6 +1344,7 @@ function handleParentMessage(event) {
   const message = event.data || {};
   if (message.type === "socrates.board.ready-ack") {
     setParentConnection(true);
+    parentSupportsAnalysisDictation = message.analysisDictationSupported === true;
     interruptMode.checked = message.interruptMode === true;
     if (message.analysisInFlight && message.analysisRequestId && message.analysisRequestId !== analysisRequestId) {
       analysisRequestId = String(message.analysisRequestId);
@@ -1356,7 +1360,6 @@ function handleParentMessage(event) {
     parentHasApiKey = Boolean(message.hasApiKey);
     parentAnalysisSupported = analysisSupported;
     parentSearchConfigured = message.searchConfigured !== false;
-    analyzeBtn.disabled = analysisPending;
     analysisModel.textContent = message.hasApiKey ? `模型：${message.modelId || "已設定"}` : "主頁尚未設定 API Key";
     if (!message.hasApiKey) setAnalysisResult("請先回到主頁的設定面板輸入 API Key。", "error");
     else if (!analysisSupported) setAnalysisResult("請在主頁選擇支援影像輸入的白板模型。", "error");
@@ -1484,6 +1487,17 @@ function handleParentMessage(event) {
     updateVoiceControls(String(message.state || "idle"), String(message.detail || ""));
     return;
   }
+  if (message.type === "socrates.board.analysis-transcript") {
+    const text = typeof message.text === "string" ? message.text.trim() : "";
+    if (!text) return;
+    const draft = analysisPrompt.value.trimEnd();
+    const combined = draft ? `${draft}\n${text}` : text;
+    analysisPrompt.value = combined.slice(0, analysisPrompt.maxLength);
+    showStatus(combined.length > analysisPrompt.maxLength
+      ? "分析提示已達字數上限，請檢查提示詞。"
+      : "語音已轉寫，請確認提示詞後按「AI 分析白板」。");
+    return;
+  }
   if (message.type === "socrates.board.interim-caption") {
     if (currentVoiceState === "listening") {
       liveLabel.textContent = typeof message.label === "string" && message.label ? message.label : "聽取中";
@@ -1592,6 +1606,7 @@ function clearAllLocalData() {
   setSidebarOpen(sidebarWasOpen);
   syncConversationHistory([]);
   analysisRequestId = "";
+  analysisPrompt.value = "";
   setAnalysisPending(false);
   setAnalysisResult("按下「AI 分析白板」後，會擷取目前白板畫面並送到模型。");
   searchItems.replaceChildren();
@@ -2939,8 +2954,18 @@ interruptMode.addEventListener("change", () => {
 voiceToggleButton.addEventListener("click", () => {
   if (!requireMainPage("語音互動")) return;
   const interruptible = voiceToggleButton.dataset.interruptible === "true";
-  if (!interruptible && !sidebar.hidden && currentPanel !== historyPanel) showSidebarPanel(historyPanel);
-  sendToParent({ type: interruptible ? "socrates.board.voice-stop-request" : "socrates.board.voice-start-request" });
+  if (interruptible) {
+    sendToParent({ type: "socrates.board.voice-stop-request" });
+    return;
+  }
+  showSidebarPanel(analysisPanel);
+  if (!parentSupportsAnalysisDictation) {
+    showStatus("請重新整理主頁，再從主頁開啟白板以使用語音填寫。");
+    return;
+  }
+  if (sendToParent({ type: "socrates.board.voice-start-request", analysisPrompt: true })) {
+    updateVoiceControls("listening", "正在啟動麥克風…");
+  }
 });
 voiceQuestionButton.addEventListener("click", showLatestQuestion);
 questionPrevious.addEventListener("click", () => {
