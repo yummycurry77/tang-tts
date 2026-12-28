@@ -1,6 +1,6 @@
-import { createTeachingBoard } from './ai-board.js?v=step-diagrams'
+import { createTeachingBoard } from './ai-board.js?v=teaching-next'
 import { boardExamples } from './ai-board-examples.js?v=step-diagrams'
-import { isNextTeachingStep } from './board-plan.js?v=step-diagrams'
+import { isNextTeachingStep } from './board-plan.js?v=teaching-next'
 import { renderMath } from './math-render.js'
 
 const canvas = document.getElementById("board");
@@ -18,10 +18,21 @@ const teachingBoard = createTeachingBoard({
   getZoom: () => viewport.zoom,
   canMoveBody: () => activeTool === "select",
   getStudentBounds: studentBounds,
-  onStepChange: (canAdvance, hasPlan) => sendToParent({ type: "socrates.board.teaching-progress", canAdvance, hasPlan }),
-  canRequestNext: () => parentConnected && parentHasApiKey && parentCanContinueTeaching &&
-    !analysisPending && currentVoiceState !== "listening",
-  onRequestNext: () => void requestBoardAnalysis("下一步")
+  onStepChange: canAdvance => {
+    sendToParent({ type: "socrates.board.teaching-progress", canAdvance });
+    updateTeachingNextButton();
+  },
+  canRequestNext: () => hasTeachingContinuation(),
+  isStepBusy: () => analysisPending || currentVoiceState === "listening",
+  onRequestNext: continueTeaching,
+  onAdvance: text => {
+    if (text) {
+      if (currentPanel === analysisPanel) setAnalysisResult(text);
+      sendToParent({ type: "socrates.board.teaching-step-shown", text });
+    }
+    showStatus("已顯示下一步。");
+  },
+  onClear: clearTeachingContinuation
 });
 const penWidth = document.getElementById("penWidth");
 const smoothToggleBtn = document.getElementById("smoothToggleBtn");
@@ -45,6 +56,7 @@ const analysisPanel = document.getElementById("analysisPanel");
 const analysisClose = document.getElementById("analysisClose");
 const analysisPrompt = document.getElementById("analysisPrompt");
 const analysisResult = document.getElementById("analysisResult");
+const teachingNextBtn = document.getElementById("teachingNextBtn");
 const analysisModel = document.getElementById("analysisModel");
 const searchBtn = document.getElementById("searchBtn");
 const searchPanel = document.getElementById("searchPanel");
@@ -794,6 +806,7 @@ function setParentConnection(connected) {
   connectionBadge.textContent = connected ? "已連線主頁" : "未連線主頁";
   connectionNote.hidden = connected;
   teachingBoard.updateControls();
+  updateTeachingNextButton();
 }
 
 function requireMainPage(feature) {
@@ -812,6 +825,30 @@ function setAnalysisPending(pending) {
   analysisPending = pending;
   analyzeBtn.querySelector("span").textContent = pending ? "分析中…" : "AI 分析白板";
   updateVoiceControls(currentVoiceState, currentVoiceDetail);
+}
+
+function hasTeachingContinuation() {
+  return parentConnected && parentHasApiKey && parentAnalysisSupported &&
+    parentCanContinueTeaching && currentConversationMode !== "general";
+}
+
+function updateTeachingNextButton() {
+  teachingNextBtn.hidden = !teachingBoard.canAdvance() && !hasTeachingContinuation() && !analysisPending;
+  teachingNextBtn.disabled = analysisPending || currentVoiceState === "listening";
+  teachingNextBtn.textContent = analysisPending ? "正在準備下一步…" : "繼續下一步 →";
+}
+
+function continueTeaching() {
+  if (analysisPending || currentVoiceState === "listening") return;
+  if (teachingBoard.advance()) return;
+  if (hasTeachingContinuation()) void requestBoardAnalysis("下一步");
+}
+
+function clearTeachingContinuation() {
+  parentCanContinueTeaching = false;
+  sendToParent({ type: "socrates.board.teaching-clear" });
+  teachingBoard.updateControls();
+  updateTeachingNextButton();
 }
 
 let activeQuestionId = "";
@@ -1012,6 +1049,7 @@ function updateVoiceControls(state, detail = "") {
   liveLabel.textContent = voiceLabel;
   liveText.textContent = detail || (state === "idle" ? "開始說話後，這裡會顯示語音狀態。" : "");
   teachingBoard.updateControls();
+  updateTeachingNextButton();
 }
 
 function showQuestionLayer(message) {
@@ -1381,6 +1419,7 @@ function handleParentMessage(event) {
     else if (!analysisSupported) setAnalysisResult("請在主頁選擇支援影像輸入的白板模型。", "error");
     if (!message.searchConfigured) setSearchStatus("請先在主頁設定搜尋模型、Google 搜尋 API Key 與搜尋引擎 ID（CX）。", "error");
     teachingBoard.updateControls();
+    updateTeachingNextButton();
     return;
   }
   if (message.type === "socrates.board.conversation-history") {
@@ -1504,18 +1543,14 @@ function handleParentMessage(event) {
     updateVoiceControls(String(message.state || "idle"), String(message.detail || ""));
     if (pendingSpokenStep && currentVoiceState !== "listening") {
       pendingSpokenStep = false;
-      if (currentVoiceState === "await-tap") void requestBoardAnalysis("下一步");
+      if (currentVoiceState === "await-tap") continueTeaching();
     }
     return;
   }
   if (message.type === "socrates.board.analysis-transcript") {
     const text = typeof message.text === "string" ? message.text.trim() : "";
     if (!text) return;
-    if (isNextTeachingStep(text) && teachingBoard.advance()) {
-      showStatus("已顯示下一步。");
-      return;
-    }
-    if (isNextTeachingStep(text) && currentConversationMode !== "general" && parentCanContinueTeaching) {
+    if (isNextTeachingStep(text) && (teachingBoard.canAdvance() || hasTeachingContinuation())) {
       // The recognition completion message that follows re-enables analysis.
       pendingSpokenStep = true;
       return;
@@ -1529,13 +1564,13 @@ function handleParentMessage(event) {
     return;
   }
   if (message.type === "socrates.board.teaching-next") {
-    if (teachingBoard.advance()) showStatus("已顯示下一步。");
-    else if (message.requestHint && parentCanContinueTeaching) void requestBoardAnalysis("下一步");
+    continueTeaching();
     return;
   }
   if (message.type === "socrates.board.teaching-context") {
     parentCanContinueTeaching = message.available === true;
     teachingBoard.updateControls();
+    updateTeachingNextButton();
     return;
   }
   if (message.type === "socrates.board.interim-caption") {
@@ -2853,6 +2888,7 @@ clearBtn.addEventListener("click", () => {
 const moreMenu = document.getElementById("moreMenu");
 moreMenu.querySelectorAll("[data-ai-example]").forEach(button => {
   button.addEventListener("click", () => {
+    clearTeachingContinuation();
     teachingBoard.show(boardExamples[button.dataset.aiExample]);
     moreMenu.querySelector("summary").focus();
   });
@@ -2890,6 +2926,7 @@ conversationMode.addEventListener("click", (event) => {
   if (!button || button.dataset.mode === currentConversationMode) return;
   currentConversationMode = button.dataset.mode;
   teachingBoard.setMode(currentConversationMode);
+  updateTeachingNextButton();
   updateModeButtons();
   if (!requireMainPage("同步對話模式")) return;
   sendToParent({ type: "socrates.board.mode-change", mode: currentConversationMode });
@@ -2941,6 +2978,7 @@ showAnalysisBtn.addEventListener("click", () => {
   analysisPrompt.focus();
 });
 analyzeBtn.addEventListener("click", () => void requestBoardAnalysis());
+teachingNextBtn.addEventListener("click", continueTeaching);
 analysisClose.addEventListener("click", closeSidebarPanel);
 searchBtn.addEventListener("click", () => {
   showSidebarPanel(searchPanel);

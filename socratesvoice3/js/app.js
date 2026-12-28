@@ -1,5 +1,5 @@
 import { latexToSpeechText } from './latex-speech.js'
-import { boardExplanationPlan, boardPlanInstructions, isNextTeachingStep, parseBoardAnalysis, referencesBoardWork, splitBoardReply, teachingReply } from './board-plan.js?v=step-diagrams'
+import { boardExplanationPlan, boardPlanInstructions, isNextTeachingStep, parseBoardAnalysis, referencesBoardWork, splitBoardReply, teachingReply } from './board-plan.js?v=teaching-next'
 import { renderMath } from './math-render.js'
 import { CHARACTERS, characterProfile } from '../avatar/characters.config.js'
 import { createCharacterSpeaker } from './character-speaker.js?v=mouth-motion'
@@ -177,6 +177,11 @@ function postBoardMessage(message) {
   if (!boardWindow || boardWindow.closed) return false
   boardWindow.postMessage(message, messageOrigin)
   return true
+}
+
+function setBoardTeachingContext(context) {
+  lastGuidedBoardAnalysis = context
+  postBoardMessage({ type: 'socrates.board.teaching-context', available: Boolean(context) })
 }
 
 function requestBoardSnapshot(signal) {
@@ -574,10 +579,26 @@ function handleBoardMessage(event) {
   }
   if (message.type === 'socrates.board.teaching-progress') {
     boardCanAdvance = message.canAdvance === true
-    if (message.hasPlan === false) {
-      lastGuidedBoardAnalysis = null
-      postBoardMessage({ type: 'socrates.board.teaching-context', available: false })
+    return
+  }
+  if (message.type === 'socrates.board.teaching-clear') {
+    setBoardTeachingContext(null)
+    return
+  }
+  if (message.type === 'socrates.board.teaching-step-shown') {
+    const text = typeof message.text === 'string' ? message.text.trim().slice(0, MAX_BOARD_ANALYSIS_LENGTH) : ''
+    if (!text) return
+    if (lastGuidedBoardAnalysis) {
+      lastGuidedBoardAnalysis.steps = [...new Set([...lastGuidedBoardAnalysis.steps, text])].slice(-4)
     }
+    window.clearTimeout(speechEndTimer)
+    speechEndTimer = 0
+    pendingBoardFollowUp = null
+    messages = [...messages, { role: 'assistant', source: 'board', content: text }]
+    lastReply = text
+    el.replay.hidden = false
+    renderConversation()
+    speakFromUserGesture(text, { resumeListening: false })
     return
   }
   if (message.type === 'socrates.board.snapshot-result') {
@@ -667,10 +688,16 @@ function handleBoardMessage(event) {
 
   const requestId = String(message.requestId || '')
   if (!requestId) return
+  const analysisMode = settings.mode
+  const guided = analysisMode !== 'general'
+  const prompt = typeof message.prompt === 'string' ? message.prompt : ''
+  const previous = guided && isNextTeachingStep(prompt) ? lastGuidedBoardAnalysis : null
   boardAnalysisAbort?.abort()
   boardAnalysisAbort = null
   boardAnalysisInFlight = false
   boardAnalysisRequestId = requestId
+  if (previous && state.state === STATES.SPEAKING) stopAll()
+  pendingBoardFollowUp = null
   prepareVoiceForBoardAnalysis()
   const boardConfig = config('board')
   if (!boardConfig.apiKey.trim()) {
@@ -681,15 +708,10 @@ function handleBoardMessage(event) {
   boardAnalysisAbort = controller
   boardAnalysisInFlight = true
   postBoardMessage({ type: 'socrates.board.analysis-started', requestId, modelId: boardConfig.modelId })
-  const analysisMode = settings.mode
-  const guided = analysisMode !== 'general'
-  const prompt = typeof message.prompt === 'string' ? message.prompt : ''
-  const previous = guided ? lastGuidedBoardAnalysis : null
-  const continues = Boolean(previous && isNextTeachingStep(prompt))
   generateVisionReply(boardConfig, {
     image: message.image,
     metadata: message.metadata || null,
-    prompt: continues ? `${previous.prompt}\n請接續以下已顯示的步驟，只給下一個提示：\n${previous.steps.join('\n')}` : prompt,
+    prompt: previous ? `${previous.prompt}\n請接續以下已顯示的步驟，只給一個尚未解說的新提示。已畫過的示意圖無須重畫。\n${previous.steps.join('\n')}` : prompt,
     language: settings.language,
     mode: analysisMode,
     signal: controller.signal,
@@ -698,14 +720,13 @@ function handleBoardMessage(event) {
     const result = parseBoardAnalysis(reply, { guided, model: true })
     const plan = result.plan || boardExplanationPlan(result.text, { guided, includeText: Boolean(message.metadata?.objectCount) })
     const stepText = teachingReply(plan, result.text, { guided, language: settings.language })
-    const priorSteps = continues ? [...previous.steps, stepText].slice(-4) : [stepText]
+    const priorSteps = previous ? [...previous.steps, stepText].slice(-4) : [stepText]
     if (settings.mode === analysisMode) {
-      lastGuidedBoardAnalysis = guided && plan ? { prompt: continues ? previous.prompt : prompt, steps: priorSteps } : null
+      setBoardTeachingContext(guided ? { prompt: previous?.prompt ?? prompt, steps: priorSteps } : null)
     }
-    postBoardMessage({ type: 'socrates.board.teaching-context', available: Boolean(lastGuidedBoardAnalysis) })
     postBoardMessage({
       type: 'socrates.board.analysis-result', requestId, text: stepText, modelId: boardConfig.modelId,
-      ...(plan ? { boardPlan: plan, appendStep: continues } : {}),
+      ...(plan ? { boardPlan: plan, appendStep: Boolean(previous) } : {}),
     })
     const narration = plan || guided ? stepText : result.spoken || stepText
     queueBoardFollowUp(latexToSpeechText(narration, settings.language), requestId,
@@ -1044,6 +1065,8 @@ function onSpeechEnd() {
       runPendingBoardFollowUp({ afterSpeech: true })
     } else if (autoListen && (document.visibilityState === 'visible' || (boardWindow && !boardWindow.closed)) && (usesLocalRecognition() || recognitionSupported())) {
       if (state.state === STATES.SPEAKING) beginListening(true)
+    } else if (boardWindow && !boardWindow.closed && (boardCanAdvance || lastGuidedBoardAnalysis)) {
+      state.set(STATES.AWAIT_TAP, '準備好後，請按白板側欄的「繼續下一步」。')
     } else if (state.state === STATES.SPEAKING) state.set(STATES.AWAIT_TAP)
   }, 350)
 }
@@ -1336,7 +1359,7 @@ async function submitText(text, session = state.session, turn = state.nextTurn()
     return
   }
   if (!source && boardOpen && settings.mode !== 'general' && lastGuidedBoardAnalysis && isNextTeachingStep(text)) {
-    postBoardMessage({ type: 'socrates.board.teaching-next', requestHint: true })
+    postBoardMessage({ type: 'socrates.board.teaching-next' })
     el.manual.value = ''
     state.set(STATES.AWAIT_TAP, '正在從白板取得下一個教學提示。')
     return
@@ -1398,6 +1421,8 @@ async function submitText(text, session = state.session, turn = state.nextTurn()
         const result = parseBoardAnalysis(raw, { guided, model: true })
         const plan = result.plan || boardExplanationPlan(result.text, { guided, includeText: true })
         const reply = teachingReply(plan, result.text, { guided, language: settings.language }) || '這次沒有收到可用的解說，請再試一次。'
+        setBoardTeachingContext(guided ? { prompt: userMessage.content, steps: [reply] } : null)
+        if (guided || plan) autoListen = false
         connectionCheck = { target: connectionFor(targetConfig), status: 'connected' }
         if (plan) postBoardMessage({ type: 'socrates.board.draw-plan', requestId: snapshot.requestId, boardPlan: plan })
         messages = [...messages, { role: 'assistant', content: reply }]
@@ -1430,6 +1455,10 @@ async function submitText(text, session = state.session, turn = state.nextTurn()
     const modelReply = splitBoardReply(guidedReply?.reply || boardReply?.reply || replyBody).text || '模型沒有回傳可讀取的回覆。'
     const drawing = teachingBoard ? plan || boardExplanationPlan(modelReply, { guided }) : null
     const reply = teachingBoard ? teachingReply(drawing, modelReply, { guided, language: settings.language }) : modelReply
+    if (teachingBoard) {
+      setBoardTeachingContext(guided && drawing ? { prompt: userMessage.content, steps: [reply] } : null)
+      if (drawing) autoListen = false
+    }
     if (guidedReply) guidedState = teachingBoard && (drawing || guided)
       ? { ...guidedState, phase: guidedReply.phase, summary: reply, items: [], question: '', askContinue: false }
       : { ...guidedState, ...guidedReply }
@@ -1585,10 +1614,10 @@ async function testConnection() {
   }
 }
 
-function speakFromUserGesture(text) {
+function speakFromUserGesture(text, { resumeListening = true } = {}) {
   if (!text) return
   playbackInterruptible = true
-  autoListen = true
+  autoListen = resumeListening
   stopInterruptMonitoring()
   speaker.stop()
   populateVoices()

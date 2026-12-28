@@ -18,7 +18,7 @@ test('whiteboard analysis status tracks analysis while preserving the current vo
   const label = {}
   const voiceToggleButton = { dataset: {}, setAttribute(key, value) { this[key] = value }, querySelector: selector => selector === 'use' ? icon : label }
   const analyzeBtn = { querySelector: () => ({}) }
-  const context = vm.createContext({ analysisPending: false, currentVoiceState: 'idle', currentVoiceDetail: '', voiceStatus, voiceToggleButton, analyzeBtn, liveLabel: {}, liveText: {}, teachingBoard: { updateControls() {} } })
+  const context = vm.createContext({ analysisPending: false, currentVoiceState: 'idle', currentVoiceDetail: '', voiceStatus, voiceToggleButton, analyzeBtn, liveLabel: {}, liveText: {}, teachingBoard: { updateControls() {} }, updateTeachingNextButton() {} })
   vm.runInContext(source('function updateVoiceControls(', '\nfunction showQuestionLayer('), context)
   vm.runInContext(source('function setAnalysisPending(', '\n}') + '\n}', context)
   context.updateVoiceControls('idle')
@@ -41,6 +41,38 @@ test('whiteboard analysis status tracks analysis while preserving the current vo
   context.updateVoiceControls('thinking')
   context.setAnalysisPending(false)
   assert.equal(voiceStatus.textContent, '思考中')
+})
+
+test('sidebar next step can request another hint without a drawing and prefers a pending local step', () => {
+  const teachingNextBtn = {}
+  const calls = []
+  let pendingLocalStep = false
+  const context = vm.createContext({
+    teachingNextBtn, analysisPending: false, currentVoiceState: 'await-tap',
+    currentConversationMode: 'guided', parentConnected: true, parentCanContinueTeaching: true,
+    parentHasApiKey: true, parentAnalysisSupported: true,
+    teachingBoard: {
+      canAdvance: () => pendingLocalStep,
+      advance() {
+        if (!pendingLocalStep) return false
+        pendingLocalStep = false
+        calls.push('local')
+        return true
+      },
+    },
+    requestBoardAnalysis(prompt) { calls.push(prompt) },
+  })
+  vm.runInContext(source('function hasTeachingContinuation(', '\nlet activeQuestionId'), context)
+  context.updateTeachingNextButton()
+  assert.equal(teachingNextBtn.hidden, false)
+  context.continueTeaching()
+  pendingLocalStep = true
+  context.continueTeaching()
+  context.analysisPending = true
+  context.updateTeachingNextButton()
+  assert.equal(teachingNextBtn.disabled, true)
+  context.continueTeaching()
+  assert.deepEqual(calls, ['下一步', 'local'])
 })
 
 test('whiteboard dictation appends to the editable draft and analysis sends it with the image only on request', async () => {

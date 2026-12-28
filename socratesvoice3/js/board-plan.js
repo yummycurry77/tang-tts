@@ -140,6 +140,10 @@ export function teachingStepText(plan) {
   const step = plan?.steps?.[0]
   if (!step) return ''
   if (step.actions.some(action => action.type === 'lens_diagram')) return '先標出主軸、焦點和物體的位置。'
+  return revealedStepText(step)
+}
+
+export function revealedStepText(step) {
   const details = step.actions.flatMap(action => action.type === 'math' ? ['$' + action.latex + '$'] :
     action.type === 'text' ? [action.text] : [])
   return [step.caption, ...details.filter(text => !step.caption.includes(text))].filter(Boolean).join('\n')

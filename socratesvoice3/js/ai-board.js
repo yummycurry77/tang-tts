@@ -1,4 +1,4 @@
-import { expandTeachingDiagrams, normalizeBoardPlan } from './board-plan.js?v=step-diagrams'
+import { expandTeachingDiagrams, normalizeBoardPlan, revealedStepText } from './board-plan.js?v=teaching-next'
 import { diagramViewBox, renderDiagram } from './diagram-engine.js'
 import { renderFormula, renderMath } from './math-render.js'
 
@@ -321,7 +321,7 @@ function resizeOrMove(item, sizing, start, dx, dy) {
   }
 }
 
-export function createTeachingBoard({ overlay, controls, captureAnchor, worldToScreen, getZoom, canMoveBody, getStudentBounds, onStepChange, canRequestNext, onRequestNext }) {
+export function createTeachingBoard({ overlay, controls, captureAnchor, worldToScreen, getZoom, canMoveBody, getStudentBounds, onStepChange, canRequestNext, isStepBusy, onRequestNext, onAdvance, onClear }) {
   const toggle = controls.querySelector('[data-ai-notes="toggle"]')
   const reset = controls.querySelector('[data-ai-notes="reset"]')
   const previous = controls.querySelector('[data-ai-notes="previous"]')
@@ -347,7 +347,7 @@ export function createTeachingBoard({ overlay, controls, captureAnchor, worldToS
   const current = item => item.step <= index && !item.removed
   const canAdvance = () => visible && Boolean(plan) && index < plan.steps.length - 1
   const canContinue = () => visible && Boolean(plan) && mode !== 'general' && canRequestNext?.()
-  const notifyStep = () => onStepChange?.(canAdvance(), Boolean(plan))
+  const notifyStep = () => onStepChange?.(canAdvance())
   const project = (x, y) => {
     const pt = worldToScreen(x, y)
     return [pt.x, pt.y]
@@ -467,7 +467,7 @@ export function createTeachingBoard({ overlay, controls, captureAnchor, worldToS
     toggle.textContent = visible ? '隱藏 AI 筆記' : '顯示 AI 筆記'
     toggle.setAttribute('aria-pressed', String(visible))
     previous.disabled = !visible || index === 0
-    next.disabled = !canAdvance() && !canContinue()
+    next.disabled = isStepBusy?.() || (!canAdvance() && !canContinue())
     replay.disabled = !visible
     reset.disabled = !cards.length
     expand.hidden = mode !== 'general' || (plan?.steps.length ?? 0) < 2
@@ -557,6 +557,7 @@ export function createTeachingBoard({ overlay, controls, captureAnchor, worldToS
   function clear() {
     resetScene()
     update()
+    onClear?.()
   }
 
   function show(value, snapshot, { append = false, model = false } = {}) {
@@ -618,10 +619,11 @@ export function createTeachingBoard({ overlay, controls, captureAnchor, worldToS
     update()
   })
   function advance() {
-    if (!canAdvance()) return false
+    if (isStepBusy?.() || !canAdvance()) return false
     index += 1
     expanded = false
     update(true)
+    onAdvance?.(revealedStepText(plan.steps[index]))
     return true
   }
   previous.addEventListener('click', () => {
