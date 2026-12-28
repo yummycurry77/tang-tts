@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
+import { isNextTeachingStep } from '../js/board-plan.js'
 
 const html = readFileSync(new URL('../js/board.js', import.meta.url), 'utf8')
 function source(start, end) {
@@ -17,7 +18,7 @@ test('whiteboard analysis status tracks analysis while preserving the current vo
   const label = {}
   const voiceToggleButton = { dataset: {}, setAttribute(key, value) { this[key] = value }, querySelector: selector => selector === 'use' ? icon : label }
   const analyzeBtn = { querySelector: () => ({}) }
-  const context = vm.createContext({ analysisPending: false, currentVoiceState: 'idle', currentVoiceDetail: '', voiceStatus, voiceToggleButton, analyzeBtn, liveLabel: {}, liveText: {} })
+  const context = vm.createContext({ analysisPending: false, currentVoiceState: 'idle', currentVoiceDetail: '', voiceStatus, voiceToggleButton, analyzeBtn, liveLabel: {}, liveText: {}, teachingBoard: { updateControls() {} } })
   vm.runInContext(source('function updateVoiceControls(', '\nfunction showQuestionLayer('), context)
   vm.runInContext(source('function setAnalysisPending(', '\n}') + '\n}', context)
   context.updateVoiceControls('idle')
@@ -49,6 +50,7 @@ test('whiteboard dictation appends to the editable draft and analysis sends it w
   const analysisPrompt = { value: '請簡單說明', maxLength: 1000 }
   const context = vm.createContext({
     window: { opener, location: { origin } },
+    isNextTeachingStep, teachingBoard: { advance: () => false },
     analysisPrompt, analysisPanel: {}, analysisPending: false, currentVoiceState: 'listening',
     parentHasApiKey: true, parentAnalysisSupported: true, viewportSnapshots: new Map(),
     analysisRequestId: '', analysisReplyReceived: false,

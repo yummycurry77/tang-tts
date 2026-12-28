@@ -1,12 +1,12 @@
 import { latexToSpeechText } from './latex-speech.js'
-import { boardExplanationPlan, boardPlanInstructions, parseBoardAnalysis, referencesBoardWork, splitBoardReply } from './board-plan.js'
+import { boardExplanationPlan, boardPlanInstructions, isNextTeachingStep, parseBoardAnalysis, referencesBoardWork, splitBoardReply, teachingReply } from './board-plan.js?v=step-diagrams'
 import { renderMath } from './math-render.js'
 import { CHARACTERS, characterProfile } from '../avatar/characters.config.js'
 import { createCharacterSpeaker } from './character-speaker.js?v=mouth-motion'
 import { createAvatarManager } from '../avatar/avatar-manager.js?v=thinking-mouth'
 import { createAudioLipSync } from '../avatar/audio-lipsync.js'
 import { createHologram } from './hologram.js?v=shortcuts'
-import { defaultModel, generateGuidedReply, generateReply, generateStructuredText, generateVisionReply, listModels, providerLabel } from './gemini-client.js?v=feature-models-20261203'
+import { defaultModel, generateGuidedReply, generateReply, generateStructuredText, generateVisionReply, listModels, providerLabel } from './gemini-client.js?v=step-diagrams'
 import { generateSearchQuery, organizeSearchResults, searchItemPrompt, searchWeb } from './search-client.js?v=feature-models-20261203'
 import { DEFAULT_BROWSER_VOICE, PROVIDERS, clearStoredKey, featureConfig, hasConsent, isKeyRemembered, loadSettings, providerFor, resolveBrowserVoice, saveConsent, saveSettings, storedApiKey } from './settings.js?v=cgu-orange'
 import { mountFeatureSettings } from './feature-settings.js?v=campus'
@@ -60,6 +60,8 @@ let playbackInterruptible = true
 let activeSpeakingChunk = ''
 let activeSpeakingText = ''
 let boardWindow = null
+let boardCanAdvance = false
+let lastGuidedBoardAnalysis = null
 let pendingBoardSnapshot = null
 let boardAnalysisAbort = null
 let boardAnalysisRequestId = ''
@@ -206,7 +208,7 @@ function syncBoardInterimCaption() {
 
 function notifyBoardSettings() {
   const board = config('board'), search = config('search')
-  postBoardMessage({ type: 'socrates.board.ready-ack', modelId: board.modelId, provider: board.provider, mode: settings.mode, hasApiKey: Boolean(board.apiKey.trim() && board.modelId.trim()), analysisSupported: true, analysisDictationSupported: true, searchConfigured: Boolean(search.apiKey.trim() && search.modelId.trim() && settings.searchApiKey.trim() && settings.searchEngineId.trim()), interruptMode: settings.interruptMode, analysisInFlight: boardAnalysisInFlight, analysisRequestId: boardAnalysisRequestId })
+  postBoardMessage({ type: 'socrates.board.ready-ack', modelId: board.modelId, provider: board.provider, mode: settings.mode, hasApiKey: Boolean(board.apiKey.trim() && board.modelId.trim()), analysisSupported: true, analysisDictationSupported: true, searchConfigured: Boolean(search.apiKey.trim() && search.modelId.trim() && settings.searchApiKey.trim() && settings.searchEngineId.trim()), interruptMode: settings.interruptMode, analysisInFlight: boardAnalysisInFlight, analysisRequestId: boardAnalysisRequestId, canContinueTeaching: Boolean(lastGuidedBoardAnalysis) })
   postBoardMessage({ type: 'socrates.board.voice-state', state: state.state, detail: el.statusDetail.textContent || '' })
 }
 
@@ -370,19 +372,18 @@ async function submitLessonTurn(text, session, turn) {
       system, signal: activeAbort.signal, maxTokens: teachingBoard ? 1600 : 900, temperature: 0.5,
     })
     if (!state.isCurrent(session, turn)) return
-    const { text: replyText, plan } = splitBoardReply(raw, { guided: true })
+    const { text: replyText, plan } = splitBoardReply(raw, { guided: true, model: true })
     const result = lessonJsonReply(replyText)
     if (!result.reply) throw new Error('模型沒有產生可朗讀的講義回覆。')
+    const drawing = teachingBoard ? plan || boardExplanationPlan(result.reply, { guided: true }) : null
+    if (teachingBoard) result.reply = teachingReply(drawing, result.reply, { guided: true, language: settings.language })
     const knownIds = new Set(lessonSession.topics.map((topic) => topic.id))
     result.topicIds = result.topicIds.filter((id) => knownIds.has(id))
     lessonSession = saveLessonSession({ ...lessonSession, turns: [...lessonSession.turns, { rawStudentText, studentText, assistantText: result.reply, topicIds: result.topicIds, sourceRefs: result.sourceRefs, createdAt: new Date().toISOString() }] })
     lessonSession.topics = lessonSession.topics.map((topic) => result.topicIds.includes(topic.id) ? { ...topic, status: 'asked' } : topic)
     lessonSession = saveLessonSession(lessonSession)
     messages = [...messages, { role: 'assistant', content: result.reply, source: 'lesson' }]
-    if (teachingBoard) {
-      const drawing = plan || boardExplanationPlan(result.reply, { guided: true })
-      if (drawing) postBoardMessage({ type: 'socrates.board.draw-plan', boardPlan: drawing })
-    }
+    if (drawing) postBoardMessage({ type: 'socrates.board.draw-plan', boardPlan: drawing })
     lastReply = result.reply; activeSpeakingText = result.reply; playbackInterruptible = true; el.replay.hidden = false; renderConversation(); showBoardQuestion(result.reply); lightReply(); state.set(STATES.SPEAKING); speaker.speak(result.reply)
     postBoardMessage({ type: 'socrates.board.lesson-turn-result', sessionId: lessonSession.sessionId, topicIds: result.topicIds, sourceRefs: result.sourceRefs, text: result.reply })
     return result.reply
@@ -567,7 +568,16 @@ function handleBoardMessage(event) {
   }
   if (message.type === 'socrates.board.closed') {
     pendingBoardSnapshot?.finish()
+    boardCanAdvance = false
     if (event.source === boardWindow) boardWindow = null
+    return
+  }
+  if (message.type === 'socrates.board.teaching-progress') {
+    boardCanAdvance = message.canAdvance === true
+    if (message.hasPlan === false) {
+      lastGuidedBoardAnalysis = null
+      postBoardMessage({ type: 'socrates.board.teaching-context', available: false })
+    }
     return
   }
   if (message.type === 'socrates.board.snapshot-result') {
@@ -591,6 +601,7 @@ function handleBoardMessage(event) {
     if (settings.mode !== mode) {
       const previousMode = settings.mode
       settings = { ...settings, mode }
+      lastGuidedBoardAnalysis = null
       guidedState = createGuidedState()
       avatar.setVariant(mode)
       clearBoardQuestion()
@@ -671,23 +682,34 @@ function handleBoardMessage(event) {
   boardAnalysisInFlight = true
   postBoardMessage({ type: 'socrates.board.analysis-started', requestId, modelId: boardConfig.modelId })
   const analysisMode = settings.mode
+  const guided = analysisMode !== 'general'
+  const prompt = typeof message.prompt === 'string' ? message.prompt : ''
+  const previous = guided ? lastGuidedBoardAnalysis : null
+  const continues = Boolean(previous && isNextTeachingStep(prompt))
   generateVisionReply(boardConfig, {
     image: message.image,
     metadata: message.metadata || null,
-    prompt: typeof message.prompt === 'string' ? message.prompt : '',
+    prompt: continues ? `${previous.prompt}\n請接續以下已顯示的步驟，只給下一個提示：\n${previous.steps.join('\n')}` : prompt,
     language: settings.language,
     mode: analysisMode,
     signal: controller.signal,
   }).then((reply) => {
     if (controller.signal.aborted || boardAnalysisRequestId !== requestId) return
-    const guided = analysisMode !== 'general'
-    const result = parseBoardAnalysis(reply, { guided })
+    const result = parseBoardAnalysis(reply, { guided, model: true })
     const plan = result.plan || boardExplanationPlan(result.text, { guided, includeText: Boolean(message.metadata?.objectCount) })
+    const stepText = teachingReply(plan, result.text, { guided, language: settings.language })
+    const priorSteps = continues ? [...previous.steps, stepText].slice(-4) : [stepText]
+    if (settings.mode === analysisMode) {
+      lastGuidedBoardAnalysis = guided && plan ? { prompt: continues ? previous.prompt : prompt, steps: priorSteps } : null
+    }
+    postBoardMessage({ type: 'socrates.board.teaching-context', available: Boolean(lastGuidedBoardAnalysis) })
     postBoardMessage({
-      type: 'socrates.board.analysis-result', requestId, text: result.text, modelId: boardConfig.modelId,
-      ...(plan ? { boardPlan: plan } : {}),
+      type: 'socrates.board.analysis-result', requestId, text: stepText, modelId: boardConfig.modelId,
+      ...(plan ? { boardPlan: plan, appendStep: continues } : {}),
     })
-    queueBoardFollowUp(latexToSpeechText(result.spoken, settings.language), requestId)
+    const narration = plan || guided ? stepText : result.spoken || stepText
+    queueBoardFollowUp(latexToSpeechText(narration, settings.language), requestId,
+      plan || guided ? { reply: stepText, prompt } : null)
   }).catch((error) => {
     if (controller.signal.aborted || boardAnalysisRequestId !== requestId) return
     postBoardMessage({ type: 'socrates.board.analysis-error', requestId, error: error instanceof Error ? error.message : '白板分析失敗。' })
@@ -697,10 +719,10 @@ function handleBoardMessage(event) {
   })
 }
 
-function queueBoardFollowUp(analysis, requestId) {
+function queueBoardFollowUp(analysis, requestId, step = null) {
   const text = String(analysis || '').trim().slice(0, MAX_BOARD_ANALYSIS_LENGTH)
   if (!text) return
-  pendingBoardFollowUp = { analysis: text, requestId }
+  pendingBoardFollowUp = { analysis: text, requestId, step }
   postBoardMessage({ type: 'socrates.board.followup-queued', requestId, message: state.state === STATES.SPEAKING ? '白板分析已完成，等目前朗讀結束後再回覆。' : '白板分析已完成，準備產生語音回覆。' })
   if (speechEndTimer) {
     window.clearTimeout(speechEndTimer)
@@ -718,7 +740,7 @@ async function runPendingBoardFollowUp({ afterSpeech = false } = {}) {
     postBoardMessage({ type: 'socrates.board.followup-waiting-visibility', requestId: pendingBoardFollowUp.requestId, message: '主頁目前在背景且白板已關閉，請切回主頁繼續。' })
     return
   }
-  if (!config().apiKey.trim()) {
+  if (!pendingBoardFollowUp.step && !config().apiKey.trim()) {
     postBoardMessage({ type: 'socrates.board.followup-error', requestId: pendingBoardFollowUp.requestId, error: '請先設定 API Key，才能產生白板語音回覆。' })
     pendingBoardFollowUp = null
     return
@@ -730,6 +752,18 @@ async function runPendingBoardFollowUp({ afterSpeech = false } = {}) {
   autoListen = false
   postBoardMessage({ type: 'socrates.board.followup-started', requestId: item.requestId })
   if (afterSpeech && state.state === STATES.SPEAKING) state.set(STATES.AWAIT_TAP, '正在根據白板分析準備下一段回覆。')
+  if (item.step) {
+    const { prompt, reply } = item.step
+    if (prompt.trim()) messages = [...messages, { role: 'user', source: 'board', content: prompt }]
+    messages = [...messages, { role: 'assistant', source: 'board', content: reply }]
+    lastReply = reply; activeSpeakingText = item.analysis; playbackInterruptible = true
+    el.replay.hidden = false; renderConversation(); showBoardQuestion(reply); lightReply()
+    state.set(STATES.SPEAKING)
+    speaker.speak(item.analysis)
+    postBoardMessage({ type: 'socrates.board.followup-result', requestId: item.requestId, text: reply })
+    boardFollowUpRunning = false
+    return
+  }
   const modeInstruction = settings.mode === 'general'
     ? '直接回答並說明你看見的重點，不必提出引導問題。'
     : '先簡短指出你看見的重點，再提出一個具體、一次只問一題的蘇格拉底式引導問題。'
@@ -1295,6 +1329,18 @@ function startListeningFromBoard({ analysisPrompt = false } = {}) {
 async function submitText(text, session = state.session, turn = state.nextTurn(), { source = '', displayContent = '', maxLength = MAX_INPUT_LENGTH } = {}) {
   if (!text.trim() || !state.isCurrent(session, turn)) return
   const boardOpen = Boolean(boardWindow && !boardWindow.closed)
+  if (!source && boardOpen && boardCanAdvance && isNextTeachingStep(text)) {
+    postBoardMessage({ type: 'socrates.board.teaching-next' })
+    el.manual.value = ''
+    state.set(STATES.AWAIT_TAP, '已前往白板的下一個教學步驟。')
+    return
+  }
+  if (!source && boardOpen && settings.mode !== 'general' && lastGuidedBoardAnalysis && isNextTeachingStep(text)) {
+    postBoardMessage({ type: 'socrates.board.teaching-next', requestHint: true })
+    el.manual.value = ''
+    state.set(STATES.AWAIT_TAP, '正在從白板取得下一個教學提示。')
+    return
+  }
   const searchRequested = !source && looksLikeSearchRequest(text)
   const asksAboutBoard = !source && !searchRequested && referencesBoardWork(text, boardOpen)
   const explicitlyReferencesBoard = asksAboutBoard && referencesBoardWork(text)
@@ -1349,14 +1395,14 @@ async function submitText(text, session = state.session, turn = state.nextTurn()
           signal: controller.signal,
         })
         if (!state.isCurrent(session, turn)) return
-        const result = parseBoardAnalysis(raw, { guided })
-        const reply = result.text || '這次沒有收到可用的解說，請再試一次。'
+        const result = parseBoardAnalysis(raw, { guided, model: true })
         const plan = result.plan || boardExplanationPlan(result.text, { guided, includeText: true })
+        const reply = teachingReply(plan, result.text, { guided, language: settings.language }) || '這次沒有收到可用的解說，請再試一次。'
         connectionCheck = { target: connectionFor(targetConfig), status: 'connected' }
         if (plan) postBoardMessage({ type: 'socrates.board.draw-plan', requestId: snapshot.requestId, boardPlan: plan })
         messages = [...messages, { role: 'assistant', content: reply }]
         lastReply = reply
-        activeSpeakingText = result.spoken || reply
+        activeSpeakingText = plan || guided ? reply : result.spoken || reply
         playbackInterruptible = true
         el.replay.hidden = false
         renderConversation()
@@ -1378,16 +1424,17 @@ async function submitText(text, session = state.session, turn = state.nextTurn()
       : await generateReply(targetConfig, messages.slice(-20), { language: settings.language, mode, includeBoard: true, teachingBoard, signal: controller.signal })
     if (!state.isCurrent(session, turn)) return
     connectionCheck = { target: connectionFor(targetConfig), status: 'connected' }
-    const { text: replyBody, plan } = splitBoardReply(rawReply, { guided })
+    const { text: replyBody, plan } = splitBoardReply(rawReply, { guided, model: true })
     const guidedReply = mode === 'guided' ? normalizeGuidedReply(replyBody) : null
     const boardReply = mode === 'guided' ? null : normalizeBoardReply(replyBody)
-    const reply = splitBoardReply(guidedReply?.reply || boardReply?.reply || replyBody).text || '模型沒有回傳可讀取的回覆。'
-    if (guidedReply) guidedState = { ...guidedState, ...guidedReply }
-    messages = [...messages, { role: 'assistant', content: reply, ...(mode === 'guided' ? { source: 'guided' } : {}) }]; lastReply = reply; activeSpeakingText = reply; playbackInterruptible = true; el.replay.hidden = false; renderConversation(); showBoardQuestion(mode === 'guided' ? guidedReply : boardReply); lightReply()
-    if (teachingBoard) {
-      const drawing = plan || boardExplanationPlan(reply, { guided })
-      if (drawing) postBoardMessage({ type: 'socrates.board.draw-plan', boardPlan: drawing })
-    }
+    const modelReply = splitBoardReply(guidedReply?.reply || boardReply?.reply || replyBody).text || '模型沒有回傳可讀取的回覆。'
+    const drawing = teachingBoard ? plan || boardExplanationPlan(modelReply, { guided }) : null
+    const reply = teachingBoard ? teachingReply(drawing, modelReply, { guided, language: settings.language }) : modelReply
+    if (guidedReply) guidedState = teachingBoard && (drawing || guided)
+      ? { ...guidedState, phase: guidedReply.phase, summary: reply, items: [], question: '', askContinue: false }
+      : { ...guidedState, ...guidedReply }
+    messages = [...messages, { role: 'assistant', content: reply, ...(mode === 'guided' ? { source: 'guided' } : {}) }]; lastReply = reply; activeSpeakingText = reply; playbackInterruptible = true; el.replay.hidden = false; renderConversation(); showBoardQuestion(teachingBoard && (drawing || guided) ? reply : mode === 'guided' ? guidedReply : boardReply); lightReply()
+    if (drawing) postBoardMessage({ type: 'socrates.board.draw-plan', boardPlan: drawing })
     state.set(STATES.SPEAKING)
     speaker.speak(reply)
     return reply
@@ -1606,6 +1653,7 @@ function primaryAction() {
 function clearConversation({ notifyBoard = true } = {}) {
   searchAbort?.abort(); searchAbort = null; searchInFlight = false; pendingSearchPrompt = null
   boardAnalysisAbort?.abort(); boardAnalysisAbort = null; boardAnalysisInFlight = false; pendingBoardFollowUp = null; boardFollowUpRunning = false
+  boardCanAdvance = false; lastGuidedBoardAnalysis = null
   lessonAbort?.abort(); lessonAbort = null; lessonSession = null; clearLessonSession()
   try { CLEARABLE_LOCAL_KEYS.forEach((key) => window.localStorage.removeItem(key)) } catch { /* ignore private mode */ }
   messages = []; lastPrompt = ''; lastReply = ''; guidedState = createGuidedState(); clearBoardQuestion()
@@ -1757,7 +1805,7 @@ function setupCampusControls() {
 function setupEvents() {
   el.boardToggle.addEventListener('click', () => openBoard()); window.addEventListener('message', handleBoardMessage); el.settingsToggle.addEventListener('click', () => el.settingsPanel.hidden ? openSettings() : closeSettings()); el.settingsClose.addEventListener('click', closeSettings); el.menuToggle.addEventListener('click', () => el.menu.hidden ? openMenu() : closeMenu()); el.menuClose.addEventListener('click', closeMenu)
   el.provider.addEventListener('change', (event) => { selectProvider(event.target.value); notifyBoardSettings() }); el.key.addEventListener('input', () => { settings = { ...settings, apiKey: el.key.value }; models = []; showModels(''); persist(); refreshFeatures(); notifyBoardSettings() }); el.toggleKey.addEventListener('click', () => { const visible = el.key.type === 'text'; el.key.type = visible ? 'password' : 'text'; el.toggleKey.textContent = visible ? '顯示' : '隱藏' }); el.clearKey.addEventListener('click', () => { clearStoredKey(settings.provider); settings = { ...settings, apiKey: '', rememberKey: false }; el.key.value = ''; el.remember.checked = false; persist(); refreshFeatures(); notifyBoardSettings(); showModels('已清除目前 Provider 的 API Key。') }); el.remember.addEventListener('change', () => { settings = { ...settings, rememberKey: el.remember.checked }; persist() }); el.base.addEventListener('change', () => { settings = { ...settings, baseUrl: el.base.value.trim() }; persist() }); el.model.addEventListener('input', () => { settings = { ...settings, modelId: el.model.value.trim() }; persist(); notifyBoardSettings() }); el.reasoning.addEventListener('change', () => { settings = { ...settings, reasoningEffort: el.reasoning.value }; persist() }); el.searchKey.addEventListener('input', () => { settings = { ...settings, searchApiKey: el.searchKey.value }; persist(); notifyBoardSettings() }); el.searchEngineId.addEventListener('input', () => { settings = { ...settings, searchEngineId: el.searchEngineId.value.trim() }; persist(); notifyBoardSettings() }); el.toggleSearchKey.addEventListener('click', () => { const visible = el.searchKey.type === 'text'; el.searchKey.type = visible ? 'password' : 'text'; el.toggleSearchKey.textContent = visible ? '顯示' : '隱藏' }); el.clearSearchKey.addEventListener('click', () => { settings = { ...settings, searchApiKey: '', rememberSearchKey: false }; el.searchKey.value = ''; el.rememberSearchKey.checked = false; persist(); notifyBoardSettings() }); el.rememberSearchKey.addEventListener('change', () => { settings = { ...settings, rememberSearchKey: el.rememberSearchKey.checked }; persist() }); el.testProvider.addEventListener('click', testProvider); el.testConnection.addEventListener('click', testConnection)
-  el.language.addEventListener('change', () => { settings = { ...settings, language: el.language.value, voiceName: DEFAULT_BROWSER_VOICE }; persist(); populateVoices() }); el.voice.addEventListener('change', () => { settings = { ...settings, voiceName: el.voice.value }; persist() }); el.rate.addEventListener('input', () => { settings = { ...settings, rate: Number(el.rate.value) }; el.rateValue.value = el.rate.value; persist() }); el.mode.addEventListener('change', () => { const previousMode = settings.mode; const nextMode = ['general', 'guided'].includes(el.mode.value) ? el.mode.value : 'socratic'; settings = { ...settings, mode: nextMode }; guidedState = createGuidedState(); avatar.setVariant(settings.mode); syncMentorControls(); clearBoardQuestion(); recordModeChange(previousMode, nextMode, '主頁'); persist(); notifyBoardSettings() }); el.character.addEventListener('change', () => { stopAll(); settings = { ...settings, character: el.character.value }; avatar.setCharacter(settings.character); updateCharacterVoice(); persist(); notifyBoardSettings() })
+  el.language.addEventListener('change', () => { settings = { ...settings, language: el.language.value, voiceName: DEFAULT_BROWSER_VOICE }; persist(); populateVoices() }); el.voice.addEventListener('change', () => { settings = { ...settings, voiceName: el.voice.value }; persist() }); el.rate.addEventListener('input', () => { settings = { ...settings, rate: Number(el.rate.value) }; el.rateValue.value = el.rate.value; persist() }); el.mode.addEventListener('change', () => { const previousMode = settings.mode; const nextMode = ['general', 'guided'].includes(el.mode.value) ? el.mode.value : 'socratic'; settings = { ...settings, mode: nextMode }; lastGuidedBoardAnalysis = null; guidedState = createGuidedState(); avatar.setVariant(settings.mode); syncMentorControls(); clearBoardQuestion(); recordModeChange(previousMode, nextMode, '主頁'); persist(); notifyBoardSettings() }); el.character.addEventListener('change', () => { stopAll(); settings = { ...settings, character: el.character.value }; avatar.setCharacter(settings.character); updateCharacterVoice(); persist(); notifyBoardSettings() })
   el.start.addEventListener('click', primaryAction); el.stop.addEventListener('click', endCaptureFromButton); el.stopSpeaking.addEventListener('click', () => { stopInterruptMonitoring(); speaker.stop(); state.set(STATES.AWAIT_TAP, '朗讀已停止；按「重新朗讀」或開始說話繼續。') }); el.replay.addEventListener('click', replayLastReply); el.retry.addEventListener('click', retry); el.clearConversation.addEventListener('click', () => { $('clear-dialog').returnValue = ''; $('clear-dialog').showModal() }); el.sendManual.addEventListener('click', submitComposer)
   el.manual.addEventListener('input', updateComposer)
   el.manual.addEventListener('keydown', event => {

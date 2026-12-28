@@ -8,7 +8,7 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'">
   <link rel="stylesheet" href="./css/app.css?v=cgu-orange">
   <link rel="stylesheet" href="./vendor/katex/katex.min.css">
-  <link rel="stylesheet" href="./css/math.css">
+  <link rel="stylesheet" href="./css/math.css?v=step-diagrams">
   <link rel="stylesheet" href="./css/board.css">
 </head>
 <body>
@@ -60,6 +60,7 @@
               <summary>AI 示範範例</summary>
               <button type="button" data-ai-example="overlay">解方程標註</button>
               <button type="button" data-ai-example="demo">拋物線示範</button>
+              <button type="button" data-ai-example="lens">凸透鏡成像（物體在 2f）</button>
             </details>
             <div class="more-reset"><button id="clearConversationBtn" type="button" class="danger" title="重設課堂與白板"><svg class="icon" aria-hidden="true"><use href="#board-trash"/></svg><span>重設課堂與白板</span></button></div>
           </div>
@@ -108,11 +109,13 @@
         </div>
         <div class="ai-board-control" id="aiBoardControls" aria-label="AI 教學筆記" hidden>
           <p class="ai-board-caption" aria-live="polite"></p>
+          <p class="ai-board-hint" hidden>想好這一步後，可以寫在白板上、說出你的想法，或按「下一步」。</p>
           <div class="ai-board-actions">
             <button data-ai-notes="toggle" type="button" aria-controls="aiAnnotationLayer aiBoardDemo" aria-pressed="false">顯示 AI 筆記</button>
             <button data-ai-notes="previous" type="button">上一步</button>
-            <button data-ai-notes="next" type="button">下一步</button>
-            <button data-ai-notes="replay" type="button">重播動畫</button>
+            <button data-ai-notes="next" type="button">下一步 →</button>
+            <button data-ai-notes="replay" type="button">重播此步</button>
+            <button data-ai-notes="expand" type="button" hidden>展開全部步驟</button>
             <button data-ai-notes="reset" type="button">重設卡片位置</button>
             <button data-ai-notes="clear" type="button">清除 AI 筆跡</button>
           </div>
@@ -226,6 +229,6 @@
   </main>
 
   <script defer src="./vendor/katex/katex.min.js"></script>
-  <script type="module" src="./js/board.js?v=analysis-dictation"></script>
+  <script type="module" src="./js/board.js?v=step-diagrams"></script>
 </body>
 </html>

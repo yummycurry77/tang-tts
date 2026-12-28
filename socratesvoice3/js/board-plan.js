@@ -1,4 +1,5 @@
 import { mathSegments } from './math-render.js'
+import { lensRayStages, normalizeDiagram } from './diagram-engine.js'
 
 const colors = new Set(['#b42318', '#a65100', '#0f766e', '#334e68', '#f39800'])
 const typeColors = new Map([['circle', '#b42318'], ['axes', '#334e68'], ['curve', '#0f766e'], ['polygon', '#0f766e'], ['arc', '#0f766e']])
@@ -8,12 +9,15 @@ const finite = value => typeof value === 'number' && Number.isFinite(value) && M
 const hasCoordinates = (item, keys) => keys.every(key => unit(item[key]))
 const validRange = value => Array.isArray(value) && value.length === 2 && value.every(finite) && value[1] - value[0] >= .0001
 
-function normalizeAction(item) {
+function normalizeAction(item, { model, mode }) {
   if (!item || typeof item !== 'object') return null
   const { type, x, y, w, h, x1, y1, x2, y2 } = item
   const requested = plain(item.color, 16).toLowerCase()
   const color = colors.has(requested) ? requested : (typeColors.get(type) || '#a65100')
   const label = plain(item.label, 80)
+  if (type === 'lens_diagram' || type === 'quadratic_diagram') return normalizeDiagram(item)
+  if (model && !['math', 'text'].includes(type) &&
+      !(mode === 'overlay' && ['circle', 'highlight'].includes(type))) return null
   switch (type) {
     case 'circle':
     case 'highlight':
@@ -58,18 +62,99 @@ function normalizeAction(item) {
   }
 }
 
-export function normalizeBoardPlan(value, { guided = false } = {}) {
+// Keep an aligned derivation from being smuggled into a single model card.
+function singleFormula(latex) {
+  const alignment = /^\\begin\{(?:aligned|align\*?|gathered|gather\*?|split)\}/
+  if (/^\\begin\{(?:[bBpvV]?matrix|cases)\}[\s\S]*\\end\{(?:[bBpvV]?matrix|cases)\}$/.test(latex)) return latex
+  const body = alignment.test(latex) ? latex.replace(alignment, '').replace(/&/g, '') : latex
+  const first = body.split(/\\\\|\\cr\b|\r?\n|\\(?:Rightarrow|Longrightarrow|implies|therefore)\b|⇒|⟹|∴/, 1)[0]
+  return first.replace(/\\end\{(?:aligned|align\*?|gathered|gather\*?|split)\}$/, '').trim()
+}
+
+const stepBoundary = /(?:\r?\n\s*(?:(?:步驟\s*)?\d+[.、：:)]|[-*•]\s)|\s+步驟\s*[2-9二三四五六七八九][：:、.]|(?:接著|然後|再來|最後|因此\s*(?:可得|答案)|所以\s*(?:得到|答案)|最終答案|\bfinally\b|\bthen\b)[，,：:]?)/iu
+export function singleHint(value) {
+  return plain(value, 400).split(stepBoundary, 1)[0].trim().replace(/[，,；;：:]$/u, '')
+}
+
+export function isNextTeachingStep(value) {
+  const text = String(value ?? '').normalize('NFKC').trim().replace(/[。！？!?.,，\s]+$/u, '')
+  return /^(?:(?:請|好[，, ]*)?\s*(?:下一步|繼續|下一個|下一題)(?:吧|了)?|好了|好囉|next(?: step)?|continue|done)$/iu.test(text)
+}
+
+export function normalizeBoardPlan(value, { guided = false, model = false, maxSteps = 8 } = {}) {
   if (!value || !['overlay', 'demo'].includes(value.mode) || !Array.isArray(value.steps)) return null
   const steps = []
   // Guided modes stop after the first usable step.
-  for (const step of value.steps.slice(0, 8)) {
+  for (const step of value.steps.slice(0, maxSteps)) {
     if (!step || !Array.isArray(step.actions)) continue
-    const actions = step.actions.slice(0, 20).map(normalizeAction).filter(Boolean)
+    let actions = step.actions.slice(0, 20).map(action => normalizeAction(action, { model, mode: value.mode })).filter(Boolean)
+    const caption = model ? singleHint(step.caption) : plain(step.caption, 400)
+    if (model) {
+      // Keep one instructional operation per step. Overlay marks may accompany it.
+      const content = actions.find(action => !['circle', 'highlight'].includes(action.type))
+      const marks = actions.filter(action => ['circle', 'highlight'].includes(action.type))
+      if (content?.type === 'math') {
+        content.latex = singleFormula(content.latex)
+        content.label = singleHint(content.label)
+      }
+      if (content?.type === 'text') content.text = singleHint(content.text)
+      if (content?.type === 'lens_diagram') content.revealStep = 1
+      actions = [...marks, ...((content && content.latex !== '' && content.text !== '') ? [content] : [])]
+    }
     if (!actions.length) continue
-    steps.push({ step: steps.length + 1, caption: plain(step.caption, 400), actions })
+    steps.push({ step: steps.length + 1, caption, actions,
+      ...(!model && ['demo', 'overlay'].includes(step.layoutMode) ? { layoutMode: step.layoutMode } : {}) })
     if (guided) break
   }
   return steps.length ? { mode: value.mode, steps } : null
+}
+
+const lensCaptions = {
+  parallel: '先畫平行於主軸的入射光，觀察它通過透鏡後的方向。',
+  center: '畫出穿過光心的光線，沿原方向直行。',
+  focal: '畫出焦點主光線，觀察它出射後如何平行於主軸。',
+}
+
+// Lens stages are generated locally from the same parameters on every reveal.
+export function expandTeachingDiagrams(plan) {
+  if (!plan) return null
+  const steps = plan.steps.flatMap((step, sourceIndex) => {
+    const lens = step.actions.find(action => action.type === 'lens_diagram')
+    if (!lens) return [{ ...step, sourceIndex }]
+    const stages = [
+      '先標出主軸、焦點和物體的位置。',
+      ...lensRayStages(lens).map(({ name }) => lensCaptions[name]),
+    ]
+    return [
+      ...stages.map((caption, i) => ({ caption, sourceIndex, series: sourceIndex, actions: [
+        ...(i === 0 ? step.actions.filter(action => action !== lens) : []),
+        { ...lens, revealStep: i + 1 },
+      ] })),
+      { caption: '根據出射光或反向延長線的交會位置，判斷成像。', sourceIndex, series: sourceIndex, actions: [{ ...lens, revealStep: 5 }] },
+    ]
+  })
+  return { ...plan, steps: steps.map((step, index) => ({ ...step, step: index + 1 })) }
+}
+
+export function teachingStepText(plan) {
+  const step = plan?.steps?.[0]
+  if (!step) return ''
+  if (step.actions.some(action => action.type === 'lens_diagram')) return '先標出主軸、焦點和物體的位置。'
+  const details = step.actions.flatMap(action => action.type === 'math' ? ['$' + action.latex + '$'] :
+    action.type === 'text' ? [action.text] : [])
+  return [step.caption, ...details.filter(text => !step.caption.includes(text))].filter(Boolean).join('\n')
+}
+
+export function teachingReply(plan, fallback, { guided = false, language = 'zh-TW' } = {}) {
+  const lens = plan?.steps?.[0]?.actions.some(action => action.type === 'lens_diagram')
+  const step = lens && language === 'en-US' ? 'First mark the optical axis, the focal points, and the object position.' : teachingStepText(plan)
+  const question = language === 'en-US' ? 'What would you try next?' : '你會怎麼接著做？'
+  if (!step) {
+    if (!guided && !plan) return fallback
+    return singleHint(fallback) || question
+  }
+  if (!guided) return step
+  return /[?？]/u.test(step) ? step : step + '\n' + question
 }
 
 function readJson(raw) {
@@ -107,6 +192,12 @@ export function splitBoardReply(value, options) {
       changed = true
     }
     if (changed) text = JSON.stringify(body)
+    if (options?.model && Object.hasOwn(body, 'steps') && ['demo', 'overlay'].includes(body.mode)) {
+      plan = normalizeBoardPlan(body, options) || plan
+      delete body.steps
+      delete body.mode
+      text = Object.keys(body).length ? JSON.stringify(body) : ''
+    }
   }
   return { text, plan }
 }
@@ -152,29 +243,28 @@ export function boardExplanationPlan(value, { guided = false, includeText = fals
       .filter(equation => /\d/.test(equation) && !/[a-z]{2,}/i.test(equation))
       .map(equation => equation.replaceAll('×', '\\times ').replaceAll('÷', '\\div '))
   })
-  const unique = [...new Set(formulas)].slice(0, guided ? 1 : 4)
+  const unique = [...new Set(formulas.map(singleFormula).filter(Boolean))].slice(0, guided ? 1 : 8)
   const steps = unique.map((latex, i) => ({
     caption: '第 ' + (i + 1) + ' 個算式',
     actions: [{ type: 'math', x: .08, y: .09 + i * .20, latex }],
   }))
   if (!steps.length && includeText) {
-    steps.push({ caption: '白板解說', actions: [{ type: 'text', x: .08, y: .12, text: text.slice(0, 240) }] })
+    const excerpt = singleHint(text).slice(0, 240)
+    if (excerpt) steps.push({ caption: '白板解說', actions: [{ type: 'text', x: .08, y: .12, text: excerpt }] })
   }
   return normalizeBoardPlan({ mode: 'demo', steps })
 }
 
 export function boardPlanInstructions(mode, vision = false) {
   const response = vision
-    ? '只輸出 JSON 物件 {"summary":"簡短分析，可用 LaTeX","spoken":"自然口語，不含 LaTeX","mode":"overlay","steps":[]}。看得清楚的數學題務必提供至少一步有效動作。每步可以只放一個 math，給具體算式。無法辨識時說明原因，請學生補寫或口述；非數學分析才可省略繪圖。'
-    : '課堂白板已連線。解題、解釋算式、推導或畫圖時，請在原有 JSON 內加 boardPlan，例如 "boardPlan":{"mode":"demo","steps":[{"step":1,"caption":"合併同類項","actions":[{"type":"math","x":0.1,"y":0.15,"latex":"3x=12"}]}]}。若是純文字回覆，將同一個計畫放在末尾的 <board_plan>…</board_plan>。寒暄及非數學問題省略繪圖。'
+    ? '只輸出 JSON 物件 {"summary":"目前一步的簡短分析，可用 LaTeX","spoken":"目前一步的自然口語","mode":"overlay","steps":[]}。看得清楚的數學題務必提供有效步驟。無法辨識時請學生補寫或口述。'
+    : '課堂白板已連線。解題、推導或需要示意圖時，請在原有 JSON 內加 boardPlan，例如 "boardPlan":{"mode":"demo","steps":[{"step":1,"caption":"合併同類項","actions":[{"type":"math","x":0.1,"y":0.15,"latex":"3x=12"}]}]}。若是純文字回覆，將計畫放在末尾的 <board_plan>…</board_plan>。寒暄可省略。'
   const guidance = mode === 'general'
-    ? '一般對話可依序完整示範。'
-    : '引導模式的 summary、spoken、reply 與 steps 均僅提供第一個提示步驟，可圈出錯誤或示範第一步，避免揭露最終答案。'
+    ? '一般對話可在 steps 提供完整推導。summary、spoken、reply、board 與其他顯示欄位只講目前第一步，後續步驟由使用者自行展開。'
+    : '教學節奏是硬性規則。一次回合只輸出一個提示或一個關鍵中間步驟，steps 最多一筆。summary、spoken、reply、question、items、options 與 board 都不可提前透露後續推導、最終答案或完整解法，即使學生要求一次列完。等學生嘗試或明確要求下一步才推進；可用同一個具體問題請學生寫出或說出自己的下一步。學生已自己得出結果時可驗證該結果。'
   return response + '\n' + guidance + '\n' +
     '當學生白板有正確可定位的筆跡時用 overlay 標註截圖；空白、無截圖、畫滿或獨立教學時用 demo。' +
-    '每步包含 step、caption、actions。其他座標以圖面左上角為 (0,0)，右下角為 (1,1)。' +
-    '支援 circle/highlight(x,y,w,h；x,y 為左上角)、underline/line/arrow(x1,y1,x2,y2)、arc(x1,y1,cx,cy,x2,y2)、polygon(points)、' +
-    'axes(x,y,w,h,xRange,yRange)、curve(points；使用座標軸上的數學數值取樣，最多 40 點，勿回傳可執行表達式)、' +
-    'point(x,y,label；數學座標加 space:"axes")、math(x,y,latex,label)、text(x,y,text)。需要曲線或數學點時先送 axes。' +
+    '每步的 caption 和 actions 只含一個推導動作。math(x,y,latex,label) 只放一行算式，禁止 aligned、換行、合併多個步驟；text(x,y,text) 只放一個提示。只有在 overlay 標註現有學生筆跡時可另加 circle/highlight(x,y,w,h)，卡片及標註位置用 0 到 1 的相對值。' +
+    '所有新圖形都只給語意參數，嚴禁輸出光線、線段、箭頭、曲線取樣、頂點或交點的原始座標。薄透鏡用單一動作 {"type":"lens_diagram","lensType":"convex","focalLength":1,"objectDistance":2,"objectHeight":1,"showRays":["parallel","center","focal"],"revealStep":1}；凹透鏡用 concave，focalLength 一律是正的焦距大小，三個長度用相同單位。二次函數 y=ax²+bx+c 用 {"type":"quadratic_diagram","a":1,"b":-2,"c":-3}。每個圖只宣告一次，所有幾何由前端計算。沒有對應的圖形類型時用文字引導。' +
     '使用 JSON 正確跳脫 LaTeX 的反斜線。字幕與說明中的公式使用 $…$ 或 $$…$$。'
 }

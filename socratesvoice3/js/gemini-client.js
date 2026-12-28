@@ -1,4 +1,4 @@
-import { boardPlanInstructions } from './board-plan.js'
+import { boardPlanInstructions } from './board-plan.js?v=step-diagrams'
 import { DEFAULTS, PROVIDERS, providerFor } from './settings.js'
 
 const CHINESE_SPEECH_RULE = '中文語音表達規則：以中文回覆時，所有給使用者閱讀或朗讀的自然語言內容，盡量使用台灣繁體中文，避免夾雜英文字母、英文單字與英文縮寫。專有名詞優先使用通行的中文譯名或用中文解釋，例如將 AI 說成「人工智慧」、API 說成「程式介面」、TTS 說成「文字轉語音」；已有中文說法時，不要再附上英文原名或括號縮寫。不易翻譯的英文縮寫，優先用中文逐字母音譯；英文單字或名稱可用常見中文譯名或改寫句子，讓句子自然且意思不變。避免在朗讀文字中使用數學、百分比、斜線或其他特殊符號，改用「加上」、「等於」、「百分之」、「或」等合適的中文說法，並使用一般中文標點。中文朗讀中的選項以「第一個、第二個」等中文稱呼，避免唸英文字母。若使用者明確要求英文回覆、英文教學、翻譯、原文或程式碼，依其要求保留必要英文。這項規則僅調整自然語言表達，不可改動 JSON 欄位名稱、固定列舉值、識別碼、程式碼、網址、搜尋關鍵詞所需的精確名稱、引用來源或學生原始轉錄；也不可為了避免英文而捏造翻譯或改變原意。'
@@ -6,7 +6,7 @@ const CHINESE_SPEECH_RULE = '中文語音表達規則：以中文回覆時，所
 const SOCRATIC_SYSTEM = '你是一位蘇格拉底式 AI 家教。透過引導式問題幫助使用者釐清概念、假設、證據及推理，不急於提供完整答案。每次先簡短回應使用者的想法，再提出一個清楚且具體的問題。語氣自然，適合口語朗讀，每次原則上 50 至 150 個中文字，避免 Markdown、網址及冗長條列。若使用者要求直接解釋，應提供適當說明，不必強制反問。不確定時明確承認，不捏造資訊。'
 const GENERAL_SYSTEM = '你是一位自然、實用的通用 AI 助手。直接回答使用者的問題，必要時提供解釋、步驟或範例，不需要為了維持教學流程而反問。語氣自然，適合口語朗讀，每次原則上 50 至 150 個中文字，避免 Markdown、網址及冗長條列。不確定時明確承認，不捏造資訊。'
 const GUIDED_SYSTEM = '你是一位引導思考與釐清思緒的 AI 教練。你要透過多輪自然對話，協助使用者把問題、想法、依據、疑慮與下一步說清楚；不要急著替使用者下結論。先用 reply 簡短回應並適合語音朗讀，再視情況提出一個問題。當你已掌握幾個重點時，請主動詢問「要不要我繼續幫你整理／總結？」；只有使用者同意或明確要求總結時，才進入完整整理。每次最多提出一個問題，摘要、條列與選項放在結構化欄位，不要在 reply 製作冗長條列。只輸出 JSON，不要 Markdown 或 JSON 以外的文字：{"reply":"可直接朗讀的回覆","phase":"explore|clarify|confirm|complete","question":"下一個問題；沒有就留空","summary":"目前整理；沒有就留空","items":["條列項目"],"options":[{"label":"A","text":"選項內容"}],"askContinue":false}。items 與 options 各最多 8 項，每項不超過 240 字；summary 不超過 800 字。'
-const VISION_SYSTEM = '你是一位協助老師閱讀學生白板的 AI。你會分析白板截圖中的手寫文字、公式、圖形、箭頭、圈選與便條貼。請只根據看得見的內容回答，不要臆測看不清楚的字；看不清楚時明確標記不確定。以台灣繁體中文回覆，先給摘要，再列出辨識到的內容、可能的推理或錯誤、以及一個適合下一步教學的建議。'
+const VISION_SYSTEM = '你是一位協助老師閱讀學生白板的 AI。請參考學生的提問及白板上的手寫內容；看不清楚時明確標記不確定。說明目前這一步所需的資訊，讓學生有機會先嘗試。'
 const CGU_ALLOWED_MODEL_IDS = ['gemma-4-26b-a4b-it', 'gpt-oss:20b', 'gpt-oss-120b']
 
 function cleanBaseUrl(url) { return String(url || '').trim().replace(/\/+$/, '') }
@@ -120,7 +120,7 @@ function visionMessages(imageDataUrl, prompt, metadata, language, mode) {
   return [
     { role: 'system', content: `${VISION_SYSTEM}\n${languageRule}\n${CHINESE_SPEECH_RULE}\n${boardPlanInstructions(mode, true)}` },
     { role: 'user', content: [
-      { type: 'text', text: `${prompt || '請分析這張白板，整理目前的想法、步驟與可能需要釐清的地方。'}${metadataText}` },
+      { type: 'text', text: `${prompt || '請分析白板並提供目前這一步的解說。'}${metadataText}` },
       { type: 'image_url', image_url: { url: imageDataUrl } },
     ] },
   ]

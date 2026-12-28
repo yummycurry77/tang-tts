@@ -1,4 +1,5 @@
-import { normalizeBoardPlan } from './board-plan.js'
+import { expandTeachingDiagrams, normalizeBoardPlan } from './board-plan.js?v=step-diagrams'
+import { diagramViewBox, renderDiagram } from './diagram-engine.js'
 import { renderFormula, renderMath } from './math-render.js'
 
 const namespace = 'http://www.w3.org/2000/svg'
@@ -169,11 +170,11 @@ function toWorld(action, area) {
   return result
 }
 
-function separateCards(plan, anchor) {
+function separateCards(plan, areas) {
   const cards = []
   const geometry = []
+  const diagrams = new Map()
   let plot = null
-  const point = (x, y) => [anchor.x + x * anchor.width, anchor.y + y * anchor.height]
   function card(id, step, kind, x, y, width, height, content) {
     const start = { x, y, width: Math.max(minWidth, width), height: Math.max(minHeight, height) }
     // Offset the initial layout once. Pan and zoom never reflow the world.
@@ -185,25 +186,41 @@ function separateCards(plan, anchor) {
     return item
   }
   for (const [step, detail] of plan.steps.entries()) {
+    const anchor = areas[detail.sourceIndex]
+    const demo = (detail.layoutMode || plan.mode) === 'demo'
+    const point = (x, y) => [anchor.x + x * anchor.width, anchor.y + y * anchor.height]
     const stepCards = []
     const arrows = []
     for (const [index, action] of detail.actions.entries()) {
       const id = step + '-' + index
+      if (action.type.endsWith('_diagram')) {
+        const series = detail.series
+        if (diagrams.has(series)) {
+          diagrams.get(series).stages.push({ step, action })
+          continue
+        }
+        const [x, y] = point(.02, .02)
+        const width = Math.min(480, anchor.width * .96)
+        const diagram = card(id, step, 'diagram', x, y, width, width * .625 + 25, { action, stages: [{ step, action }] })
+        if (series !== undefined) diagrams.set(series, diagram)
+        stepCards.push(diagram)
+        continue
+      }
       if (cardTypes.has(action.type)) {
         const [x, y] = point(action.x, action.y)
         const w = Math.min(250, anchor.width * .75)
-        const item = card(id, step, action.type, x - (plan.mode === 'demo' ? Math.max(0, action.x * anchor.width + w - anchor.width) : 0),
+        const item = card(id, step, action.type, x - (demo ? Math.max(0, action.x * anchor.width + w - anchor.width) : 0),
           y, w, action.type === 'math' ? 86 : 110, { action })
         stepCards.push(item)
         continue
       }
       const entry = { action, step }
-      if (action.type === 'axes' || (plan.mode === 'demo' && !plot)) {
+      if (action.type === 'axes' || (demo && !plot)) {
         const [x, y] = point(0, 0)
         plot = card(id, step, 'graph', x, y, Math.min(440, anchor.width), Math.min(290, anchor.height), { entries: [] })
         stepCards.push(plot)
       }
-      if (action.type === 'axes' || action.type === 'curve' || action.space === 'axes' || (plan.mode === 'demo' && plot)) {
+      if (action.type === 'axes' || action.type === 'curve' || action.space === 'axes' || (demo && plot)) {
         plot?.entries.push(entry)
       } else {
         const mark = { ...entry, action: toWorld(action, anchor) }
@@ -211,7 +228,7 @@ function separateCards(plan, anchor) {
         if (action.type === 'arrow') arrows.push(mark)
       }
     }
-    if (detail.caption) {
+    if (detail.caption && detail.series === undefined) {
       const reference = stepCards[0]
       const [x, y] = reference ? [reference.home.x, reference.home.y + reference.home.height + 8] : point(.04, .06)
       card(step + '-caption', step, 'caption', x, y, Math.min(245, anchor.width * .85), 90, { text: detail.caption })
@@ -244,7 +261,8 @@ function cardNode(item, act, remove, bringToFront, canMoveBody) {
   node.className = 'ai-board-card'
   node.dataset.cardId = item.id
   node.dataset.kind = item.kind
-  const title = { math: '數學式', text: 'AI 說明', caption: '步驟解說', graph: 'AI 示範圖' }[item.kind]
+  const title = { math: '數學式', text: 'AI 說明', caption: '步驟解說', graph: 'AI 示範圖',
+    diagram: item.action?.type === 'lens_diagram' ? '薄透鏡成像' : '函數示意圖' }[item.kind]
   const header = document.createElement('header')
   header.className = 'ai-card-header'
   const handle = cardButton('拖曳' + title, item.action?.label || title, 'ai-card-grip')
@@ -255,6 +273,10 @@ function cardNode(item, act, remove, bringToFront, canMoveBody) {
   if (item.kind === 'graph') {
     item.graph = svg('svg', { id: 'ai-plot-' + item.id, viewBox: '0 0 400 250', 'aria-label': title, role: 'img' })
     body.append(item.graph)
+  } else if (item.kind === 'diagram') {
+    item.diagram = svg('svg', { id: 'ai-diagram-' + item.id, viewBox: diagramViewBox,
+      preserveAspectRatio: 'xMidYMid meet', role: 'img', 'aria-label': title })
+    body.append(item.diagram)
   } else {
     item.content = document.createElement('div')
     item.content.className = 'ai-card-content'
@@ -299,26 +321,33 @@ function resizeOrMove(item, sizing, start, dx, dy) {
   }
 }
 
-export function createTeachingBoard({ overlay, controls, captureAnchor, worldToScreen, getZoom, canMoveBody, getStudentBounds }) {
+export function createTeachingBoard({ overlay, controls, captureAnchor, worldToScreen, getZoom, canMoveBody, getStudentBounds, onStepChange, canRequestNext, onRequestNext }) {
   const toggle = controls.querySelector('[data-ai-notes="toggle"]')
   const reset = controls.querySelector('[data-ai-notes="reset"]')
   const previous = controls.querySelector('[data-ai-notes="previous"]')
   const next = controls.querySelector('[data-ai-notes="next"]')
   const replay = controls.querySelector('[data-ai-notes="replay"]')
+  const expand = controls.querySelector('[data-ai-notes="expand"]')
+  const hint = controls.querySelector('.ai-board-hint')
   const caption = controls.querySelector('.ai-board-caption')
   const svgLayer = svg('svg', { id: 'ai-world-marks', class: 'ai-board-geometry', 'aria-hidden': 'true' })
   const world = document.createElement('div')
   world.className = 'ai-board-world'
   overlay.append(svgLayer, world)
-  let plan, anchor
+  let plan, sourcePlan
+  let areas = []
   let cards = [], geometry = []
   let index = 0, z = 0
   let visible = false
-  let timer = 0, frame = 0
+  let frame = 0
+  let mode = 'guided', expanded = false
   let animateStep = -1
   let gesture = null
 
   const current = item => item.step <= index && !item.removed
+  const canAdvance = () => visible && Boolean(plan) && index < plan.steps.length - 1
+  const canContinue = () => visible && Boolean(plan) && mode !== 'general' && canRequestNext?.()
+  const notifyStep = () => onStepChange?.(canAdvance(), Boolean(plan))
   const project = (x, y) => {
     const pt = worldToScreen(x, y)
     return [pt.x, pt.y]
@@ -327,9 +356,13 @@ export function createTeachingBoard({ overlay, controls, captureAnchor, worldToS
   function save() {
     try {
       if (!plan) { localStorage.removeItem(storageKey); return }
-      const layout = Object.fromEntries(cards.map(({ id, x, y, width, height, removed, z }) => [id, { x, y, width, height, removed, z }]))
-      localStorage.setItem(storageKey, JSON.stringify({ plan, anchor, index, visible, layout }))
+      localStorage.setItem(storageKey, JSON.stringify({ plan: sourcePlan, anchor: areas[0], areas, index, visible,
+        layout: cardLayout(), stepGated: true, expanded }))
     } catch { /* Storage may be unavailable. */ }
+  }
+
+  function cardLayout() {
+    return Object.fromEntries(cards.map(({ id, x, y, width, height, removed, z }) => [id, { x, y, width, height, removed, z }]))
   }
 
   function bringToFront(item, commit = true) {
@@ -343,7 +376,6 @@ export function createTeachingBoard({ overlay, controls, captureAnchor, worldToS
     event.stopPropagation()
     if (event.button !== 0 || gesture) return
     event.preventDefault()
-    clearTimeout(timer)
     handle.focus({ preventScroll: true })
     bringToFront(item, false)
     handle.setPointerCapture(event.pointerId)
@@ -429,54 +461,78 @@ export function createTeachingBoard({ overlay, controls, captureAnchor, worldToS
     if (visible && !frame) frame = requestAnimationFrame(layout)
   }
 
-  function update(animate = false) {
-    animateStep = animate ? index : -1
-    if (animate) delete svgLayer.dataset.layout
+  function updateControls() {
     overlay.hidden = !visible || !plan
     controls.hidden = !plan
     toggle.textContent = visible ? '隱藏 AI 筆記' : '顯示 AI 筆記'
     toggle.setAttribute('aria-pressed', String(visible))
     previous.disabled = !visible || index === 0
-    next.disabled = !visible || index >= (plan?.steps.length ?? 1) - 1
+    next.disabled = !canAdvance() && !canContinue()
     replay.disabled = !visible
     reset.disabled = !cards.length
-    renderMath(caption, plan ? '第 ' + (index + 1) + '／' + plan.steps.length + ' 步' : '')
+    expand.hidden = mode !== 'general' || (plan?.steps.length ?? 0) < 2
+    expand.disabled = !visible || index === (plan?.steps.length ?? 1) - 1
+    hint.hidden = mode === 'general' || (!canAdvance() && !canContinue())
+    renderMath(caption, plan ? `步驟 ${index + 1} / ${plan.steps.length}${expanded ? ' · 已展開' : ''} ${plan.steps[index].caption}` : '')
+  }
+
+  function update(animate = false) {
+    animateStep = animate ? index : -1
+    if (animate) delete svgLayer.dataset.layout
+    updateControls()
     for (const item of cards) {
       if (item.graph) {
         item.graph.replaceChildren()
         drawGeometry(item.graph, item.entries.filter(entry => entry.step <= index), (x, y) => [28 + x * 344, 20 + y * 200], animate ? index : -1)
       }
-      item.node.classList.toggle('ai-board-reveal', animate && item.step === index)
+      const diagramStage = item.stages?.findLast(stage => stage.step <= index)
+      if (diagramStage && (diagramStage !== item.renderedStage || animate)) {
+        renderDiagram(item.diagram, diagramStage.action)
+        item.renderedStage = diagramStage
+      } else if (!diagramStage && item.renderedStage) {
+        item.diagram.replaceChildren()
+        item.renderedStage = null
+      }
+      const active = (diagramStage?.step ?? item.step) === index
+      item.node.classList.toggle('is-current-step', active)
+      item.node.classList.toggle('is-past-step', !active && item.step < index)
+      item.node.classList.remove('ai-board-reveal')
+      if (animate && active) {
+        // Restart the same CSS animation when replaying the current step.
+        void item.node.offsetWidth
+        item.node.classList.add('ai-board-reveal')
+      }
     }
     refresh()
     save()
+    notifyStep()
   }
 
-  function clear() {
-    clearTimeout(timer)
+  function resetScene() {
     gesture = null
-    plan = anchor = null
+    plan = sourcePlan = null
+    areas = []
     cards = []
     geometry = []
     world.replaceChildren()
     svgLayer.replaceChildren()
     delete svgLayer.dataset.layout
     index = 0
+    expanded = false
     z = 0
     visible = false
-    update()
   }
 
   function remove(item) {
-    clearTimeout(timer)
     item.removed = true
     update()
   }
 
-  function build(value, area, saved = {}) {
-    plan = value
-    anchor = area
-    const scene = separateCards(plan, anchor)
+  function build(value, stepAreas, saved = {}) {
+    sourcePlan = value
+    plan = expandTeachingDiagrams(value)
+    areas = stepAreas
+    const scene = separateCards(plan, areas)
     cards = scene.cards
     geometry = scene.geometry
     for (const item of cards) {
@@ -492,40 +548,48 @@ export function createTeachingBoard({ overlay, controls, captureAnchor, worldToS
       }
       z = Math.max(z, item.z)
       item.node = cardNode(item, startGesture, remove, bringToFront, canMoveBody)
+      item.node.hidden = !current(item)
       item.node.style.zIndex = item.z
       world.append(item.node)
     }
   }
 
-  function scheduleStep() {
-    clearTimeout(timer)
-    if (!visible || !plan || index >= plan.steps.length - 1) return
-    const duration = clamp(1500 + plan.steps[index].caption.length * 75, 3000, 8000)
-    timer = setTimeout(() => { index += 1; update(true); scheduleStep() }, duration)
+  function clear() {
+    resetScene()
+    update()
   }
 
-  function show(value, snapshot) {
-    const normalized = normalizeBoardPlan(value)
+  function show(value, snapshot, { append = false, model = false } = {}) {
+    const normalized = normalizeBoardPlan(value, { model })
     if (!normalized) return false
-    clear()
-    build(normalized, worldAnchor(normalized.mode === 'overlay' && snapshot ? snapshot : captureAnchor(),
-      normalized.mode === 'demo', getStudentBounds()))
+    const area = worldAnchor(normalized.mode === 'overlay' && snapshot ? snapshot : captureAnchor(),
+      normalized.mode === 'demo', getStudentBounds())
+    // Keep independently positioned cards when the model returns the next hint.
+    const keep = append && sourcePlan && sourcePlan.steps.length < 24
+    const firstNew = keep ? plan.steps.length : 0
+    const layout = keep ? cardLayout() : {}
+    const combined = keep ? { mode: sourcePlan.mode, steps: [...sourcePlan.steps,
+      ...normalized.steps.map(step => ({ ...step, layoutMode: normalized.mode }))] } : normalized
+    const stepAreas = [...(keep ? areas : []), ...normalized.steps.map(() => area)]
+    resetScene()
+    index = firstNew
+    build(combined, stepAreas, layout)
     visible = true
     update(true)
-    scheduleStep()
     return true
   }
 
   function restore() {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey))
-      const value = normalizeBoardPlan(saved?.plan)
+      const value = normalizeBoardPlan(saved?.plan, { maxSteps: 31 })
       const area = saved?.anchor
-      if (!value || !area || !['x', 'y', 'width', 'height'].every(key => Number.isFinite(area[key])) ||
-          area.width <= 0 || area.height <= 0) return
-      build(value, area, saved.layout || {})
+      const validArea = box => box && ['x', 'y', 'width', 'height'].every(key => Number.isFinite(box[key])) && box.width > 0 && box.height > 0
+      if (!value || !validArea(area)) return
+      const stepAreas = value.steps.map((_, i) => validArea(saved.areas?.[i]) ? saved.areas[i] : area)
+      build(value, stepAreas, saved.layout || {})
       visible = saved.visible !== false
-      index = Number.isInteger(saved.index) ? clamp(saved.index, 0, plan.steps.length - 1) : 0
+      index = saved.stepGated && !saved.expanded && Number.isInteger(saved.index) ? clamp(saved.index, 0, plan.steps.length - 1) : 0
       update()
     } catch { /* Ignore legacy or damaged layouts. */ }
   }
@@ -550,21 +614,31 @@ export function createTeachingBoard({ overlay, controls, captureAnchor, worldToS
   }
 
   toggle.addEventListener('click', () => {
-    clearTimeout(timer)
     visible = !visible
     update()
   })
-  const go = offset => {
-    clearTimeout(timer)
-    index = clamp(index + offset, 0, plan.steps.length - 1)
-    update(offset > 0)
-  }
-  previous.addEventListener('click', () => go(-1))
-  next.addEventListener('click', () => go(1))
-  replay.addEventListener('click', () => {
-    index = 0
+  function advance() {
+    if (!canAdvance()) return false
+    index += 1
+    expanded = false
     update(true)
-    scheduleStep()
+    return true
+  }
+  previous.addEventListener('click', () => {
+    if (!visible || index === 0) return
+    index -= 1
+    expanded = false
+    update()
+  })
+  next.addEventListener('click', () => {
+    if (!advance() && canContinue()) onRequestNext?.()
+  })
+  replay.addEventListener('click', () => update(true))
+  expand.addEventListener('click', () => {
+    if (mode !== 'general' || !canAdvance()) return
+    index = plan.steps.length - 1
+    expanded = true
+    update()
   })
   reset.addEventListener('click', () => {
     for (const item of cards) Object.assign(item, item.home)
@@ -574,5 +648,14 @@ export function createTeachingBoard({ overlay, controls, captureAnchor, worldToS
   new ResizeObserver(refresh).observe(overlay.parentElement)
   document.fonts?.addEventListener('loadingdone', () => cards.filter(current).forEach(sizeCard))
   window.addEventListener('pagehide', save)
-  return { show, clear, refresh, restore, bounds }
+  function setMode(nextMode) {
+    if (nextMode === mode) return
+    mode = nextMode
+    if (mode !== 'general' && expanded) {
+      index = 0
+      expanded = false
+    }
+    update()
+  }
+  return { show, clear, refresh, restore, bounds, advance, setMode, canAdvance, updateControls }
 }

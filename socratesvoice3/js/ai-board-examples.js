@@ -15,16 +15,7 @@ const demo = {
   mode: 'demo',
   steps: [
     { caption: '描出 $y=x^2-2x-3$ 的拋物線。', actions: [
-      { type: 'axes', x: .14, y: .10, w: .73, h: .58, xRange: [-2, 4], yRange: [-5, 6] },
-      { type: 'curve', points: Array.from({ length: 25 }, (_, i) => {
-        const x = -2 + i / 4
-        return [x, x * x - 2 * x - 3]
-      }) },
-    ] },
-    { caption: '標出頂點與兩個 $x$ 軸交點。', actions: [
-      { type: 'point', x: 1, y: -4, space: 'axes', label: '$(1,-4)$', color: '#b42318' },
-      { type: 'point', x: -1, y: 0, space: 'axes', label: '$(-1,0)$' },
-      { type: 'point', x: 3, y: 0, space: 'axes', label: '$(3,0)$' },
+      { type: 'quadratic_diagram', a: 1, b: -2, c: -3 },
     ] },
     { caption: '配方後直接讀出頂點。', actions: [
       { type: 'math', x: .10, y: .78, latex: 'y=(x-1)^2-4', label: '配方法' },
@@ -32,4 +23,17 @@ const demo = {
   ],
 }
 
-export const boardExamples = { overlay, demo }
+const lens = {
+  mode: 'demo',
+  steps: [{ actions: [{
+    type: 'lens_diagram',
+    lensType: 'convex',
+    focalLength: 1,
+    objectDistance: 2,
+    objectHeight: 1,
+    showRays: ['parallel', 'center', 'focal'],
+    revealStep: 1,
+  }] }],
+}
+
+export const boardExamples = { overlay, demo, lens }
