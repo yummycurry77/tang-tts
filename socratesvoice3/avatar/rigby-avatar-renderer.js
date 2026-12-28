@@ -101,6 +101,31 @@ export class RigbyAvatarRenderer {
   }
 
   drawMouth(images, time) {
+    if (this.state === 'thinking') {
+      this.aperture = 0
+      this.lastMouthFrame = time
+      // A short, closed, slightly pursed lip line for the thinking pose.
+      const lip = this.ctx.createLinearGradient(-22, -3, 21, 2)
+      lip.addColorStop(0, '#8e4e3833')
+      lip.addColorStop(.43, '#78402e')
+      lip.addColorStop(.68, '#86503a')
+      lip.addColorStop(1, '#8e4e3822')
+      this.ctx.fillStyle = lip
+      this.ctx.beginPath()
+      this.ctx.moveTo(-22, 1)
+      this.ctx.bezierCurveTo(-12, -1, -6, -4, 2, -3.3)
+      this.ctx.quadraticCurveTo(12, -4, 22, 1)
+      this.ctx.bezierCurveTo(11, -.6, 3, .3, -4, .1)
+      this.ctx.quadraticCurveTo(-13, 1.6, -22, 1)
+      this.ctx.fill()
+      this.ctx.fillStyle = '#bc785533'
+      this.ctx.beginPath()
+      this.ctx.moveTo(-12, 4)
+      this.ctx.quadraticCurveTo(0, 6, 12, 3)
+      this.ctx.quadraticCurveTo(1, 9, -12, 4)
+      this.ctx.fill()
+      return
+    }
     const audio = this.audio
     const elapsed = audio ? audio.context.currentTime - audio.start : -1
     const shapes = mouthWeights(audio?.cues, elapsed).filter(([name]) => name in ART_WIDTH)

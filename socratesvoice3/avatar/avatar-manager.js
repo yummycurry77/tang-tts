@@ -1,6 +1,6 @@
 import { characterProfile } from './characters.config.js'
 import { createAvatarPlayer } from './avatar-player.js'
-import { RigbyAvatarRenderer } from './rigby-avatar-renderer.js?v=expressions'
+import { RigbyAvatarRenderer } from './rigby-avatar-renderer.js?v=thinking-mouth'
 
 export class ImageAvatarRenderer {
   init(container, { image, onReady }) {
